@@ -35,3 +35,6 @@ reports/
 .idea/
 .vscode/*
 !.vscode/extensions.json
+
+# Local tooling state
+.workbuddy/
