@@ -57,6 +57,8 @@ class Settings(BaseSettings):
     http_approval_timeout_seconds: int = Field(default=120, ge=1)
     http_audit_log: Path | None = None
     mcp_config: Path | None = None
+    knowledge_url: str | None = None
+    knowledge_collection: str = "agent_rag"
     retrieval_enabled: bool = True
     retrieval_top_k: int = Field(default=5, ge=1, le=20)
     retrieval_hybrid: bool = True

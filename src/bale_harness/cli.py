@@ -24,6 +24,7 @@ from bale_harness.agent.tools.code_search import (
     MAX_LIMIT,
     format_hits,
 )
+from bale_harness.agent.tools.knowledge_search import build_knowledge_tools
 from bale_harness.agent.tools.mcp import (
     McpConfigError,
     McpServerConfig,
@@ -756,6 +757,12 @@ def run_command(
 
     async def _run_with_tools() -> RunResult:
         async with mcp_tools(mcp_servers) as extra_tools:
+            extra_tools.extend(
+                build_knowledge_tools(
+                    settings.knowledge_url,
+                    default_collection=settings.knowledge_collection,
+                )
+            )
             loop = build_default_loop(
                 provider,
                 workspace,
@@ -1062,6 +1069,12 @@ def chat_command(
     async def _drive() -> None:
         """Keep one async context alive so MCP sessions span every turn."""
         async with mcp_tools(mcp_servers) as extra_tools:
+            extra_tools.extend(
+                build_knowledge_tools(
+                    settings.knowledge_url,
+                    default_collection=settings.knowledge_collection,
+                )
+            )
             loop = build_default_loop(
                 provider,
                 workspace,

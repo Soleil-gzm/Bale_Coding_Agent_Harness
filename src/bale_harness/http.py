@@ -53,6 +53,7 @@ from bale_harness.agent.messages import ToolCall, ToolSpec
 from bale_harness.agent.report import build_report
 from bale_harness.agent.sandbox import create_sandbox
 from bale_harness.agent.session import SessionStore
+from bale_harness.agent.tools.knowledge_search import build_knowledge_tools
 from bale_harness.agent.tools.mcp import load_mcp_config, mcp_tools
 from bale_harness.agent.tools.registry import Tool
 from bale_harness.agent.trace import (
@@ -466,6 +467,12 @@ def create_app(
     @asynccontextmanager
     async def lifespan(application: FastAPI) -> AsyncIterator[None]:
         async with mcp_tools(mcp_configs) as tools:
+            tools.extend(
+                build_knowledge_tools(
+                    resolved.knowledge_url,
+                    default_collection=resolved.knowledge_collection,
+                )
+            )
             application.state.extra_tools = tools
             yield
 
