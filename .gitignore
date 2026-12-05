@@ -38,3 +38,5 @@ reports/
 
 # Local tooling state
 .workbuddy/
+.bale-demo/
+.bale/
