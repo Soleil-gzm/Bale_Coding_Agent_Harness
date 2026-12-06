@@ -25,6 +25,7 @@ traces/
 workspace/
 artifacts/
 reports/
+eval-image.ref
 *.log
 *.db
 *.sqlite

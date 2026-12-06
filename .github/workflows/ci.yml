@@ -5,6 +5,51 @@ on:
   pull_request:
 
 jobs:
+  eval-image:
+    # Publish the verifier image so every machine can pull the exact digest.
+    # Fork PRs have no registry write token; they are handled by the
+    # structural-regression job's local-image fallback.
+    if: github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    outputs:
+      image_ref: ${{ steps.publish.outputs.image_ref }}
+      published: ${{ steps.publish.outputs.published }}
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+      - name: Log in to GHCR
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Build and push eval image
+        id: publish
+        env:
+          IMAGE: ghcr.io/${{ github.repository }}-eval
+        run: |
+          set -euo pipefail
+          docker build -f docker/eval.Dockerfile \
+            --tag "${IMAGE}:sha-${GITHUB_SHA::12}" .
+          docker push "${IMAGE}:sha-${GITHUB_SHA::12}"
+          REF=$(docker image inspect "${IMAGE}:sha-${GITHUB_SHA::12}" \
+            --format '{{index .RepoDigests 0}}')
+          echo "image_ref=${REF}" >> "$GITHUB_OUTPUT"
+          echo "published=true" >> "$GITHUB_OUTPUT"
+          # Keep the worktree clean: the manifest's hermetic check requires
+          # git dirty=false. Write the ref outside the checkout.
+          printf '%s\n' "$REF" > "${RUNNER_TEMP}/eval-image.ref"
+      - name: Upload image reference
+        uses: actions/upload-artifact@v4
+        with:
+          name: eval-image-ref
+          path: ${{ runner.temp }}/eval-image.ref
+
   test:
     runs-on: ubuntu-latest
     steps:
@@ -33,9 +78,33 @@ jobs:
 
   structural-regression:
     runs-on: ubuntu-latest
+    needs: eval-image
+    if: always() && needs.eval-image.result != 'cancelled'
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
+      - name: Resolve eval image reference
+        id: image
+        env:
+          PUBLISHED: ${{ needs.eval-image.outputs.published }}
+          IMAGE_REF: ${{ needs.eval-image.outputs.image_ref }}
+        run: |
+          set -euo pipefail
+          if [ "$PUBLISHED" = "true" ]; then
+            echo "ref=${IMAGE_REF}" >> "$GITHUB_OUTPUT"
+            echo "hermetic_expected=true" >> "$GITHUB_OUTPUT"
+          else
+            # Fork PR: no registry write access. Build locally; the run is
+            # still container-isolated but its digest is not pullable.
+            docker build -f docker/eval.Dockerfile -t bale-eval:local .
+            echo "ref=bale-eval:local" >> "$GITHUB_OUTPUT"
+            echo "hermetic_expected=false" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Pull published eval image
+        if: needs.eval-image.outputs.published == 'true'
+        env:
+          IMAGE_REF: ${{ needs.eval-image.outputs.image_ref }}
+        run: docker pull "$IMAGE_REF"
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
@@ -49,15 +118,17 @@ jobs:
       - name: Run structural regression
         env:
           BALE_PROVIDER: fake
+          EVAL_IMAGE: ${{ steps.image.outputs.ref }}
+          HERMETIC_EXPECTED: ${{ steps.image.outputs.hermetic_expected }}
         run: |
           set +e
           bale eval --suite examples/eval/golden/suite.json \
-            --provider fake --sandbox docker \
+            --provider fake --sandbox docker --sandbox-image "$EVAL_IMAGE" \
             --artifacts-dir artifacts/structural-run1 \
             --json reports/structural-run1.json
           code1=$?
           bale eval --suite examples/eval/golden/suite.json \
-            --provider fake --sandbox docker \
+            --provider fake --sandbox docker --sandbox-image "$EVAL_IMAGE" \
             --artifacts-dir artifacts/structural-run2 \
             --json reports/structural-run2.json
           code2=$?
@@ -68,6 +139,7 @@ jobs:
           }
           python - <<'PY'
           import json
+          import os
           from pathlib import Path
 
           def load(label: str):
@@ -83,9 +155,16 @@ jobs:
                   f"{metrics['infrastructure_error_rate']}"
               )
               manifest = report["manifest"]
-              assert manifest["hermetic"] is True, f"{label}: not hermetic"
               assert manifest["sandbox"]["backend"] == "docker", (
                   f"{label}: sandbox={manifest['sandbox']['backend']}"
+              )
+              assert manifest["oracle_execution"] == "container", (
+                  f"{label}: oracle_execution={manifest['oracle_execution']}"
+              )
+              assert manifest["oracle"]["execution"] == "container"
+              expected = os.environ["HERMETIC_EXPECTED"] == "true"
+              assert manifest["hermetic"] is expected, (
+                  f"{label}: hermetic={manifest['hermetic']} expected={expected}"
               )
               return (report["passed"], report["failed"], report["total"])
 
