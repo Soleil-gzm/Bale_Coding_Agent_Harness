@@ -41,6 +41,7 @@ from bale_harness.eval.baseline import (
 from bale_harness.eval.compare import ComparisonVerdict, compare_reports
 from bale_harness.eval.evidence import EvidenceLayout, write_manifest, write_report
 from bale_harness.eval.manifest import build_manifest
+from bale_harness.eval.oracle import CommandRunner, SandboxCommandRunner
 from bale_harness.eval.report import render_markdown
 from bale_harness.eval.runner import (
     EvalReport,
@@ -423,6 +424,20 @@ def eval_command(
         raise typer.BadParameter(f"no tasks in {task_file}")
     task_file = task_file.resolve()
 
+    settings = Settings()
+    if provider is not None:
+        if provider not in {"fake", "openai"}:
+            raise typer.BadParameter("--provider must be 'fake' or 'openai'")
+        try:
+            settings = settings.model_copy(update={"provider": provider})
+            settings = settings.validate_provider_credentials()
+        except ValueError as error:
+            raise typer.BadParameter(str(error)) from error
+
+    # Preflight is a deterministic data-quality check (no model). It runs with
+    # the host runner so it stays fast and available without Docker. Official
+    # task validation does not need the container boundary: it uses gold patches,
+    # not model output.
     preflight_results: list[PreflightResult] | None = None
     if not skip_preflight:
         base_dir = task_file.parent
@@ -445,15 +460,6 @@ def eval_command(
         typer.echo("validate-only: suite, category, and preflight checks passed")
         raise typer.Exit(code=0)
 
-    settings = Settings()
-    if provider is not None:
-        if provider not in {"fake", "openai"}:
-            raise typer.BadParameter("--provider must be 'fake' or 'openai'")
-        try:
-            settings = settings.model_copy(update={"provider": provider})
-            settings = settings.validate_provider_credentials()
-        except ValueError as error:
-            raise typer.BadParameter(str(error)) from error
     backend = sandbox or settings.sandbox_backend
     if backend not in {"local", "docker"}:
         raise typer.BadParameter(
@@ -496,6 +502,26 @@ def eval_command(
             user=settings.sandbox_user,
         )
 
+    # In docker mode the verifier gets its own fresh container per oracle
+    # command, mounted on the verification workspace (not the agent workspace).
+    # Evidence is bind-mounted read-write so JUnit XML survives container exit.
+    def oracle_runner_factory(verification: Path, evidence: Path) -> CommandRunner:
+        evidence.mkdir(parents=True, exist_ok=True)
+        verifier_sandbox = create_sandbox(
+            "docker",
+            verification,
+            image=image,
+            network=False,
+            memory=settings.sandbox_memory,
+            cpus=settings.sandbox_cpus,
+            pids_limit=settings.sandbox_pids_limit,
+            user=settings.sandbox_user,
+            writable_mounts=[(evidence, "/bale-evidence")],
+        )
+        return SandboxCommandRunner(verifier_sandbox, evidence_dir=evidence)
+
+    active_oracle_factory = oracle_runner_factory if backend == "docker" else None
+
     layout = EvidenceLayout(artifacts_dir) if artifacts_dir is not None else None
     if layout is not None:
         layout.ensure()
@@ -509,6 +535,7 @@ def eval_command(
             repeat=repeat,
             preflight_results=preflight_results,
             cost_rates=cost_rates_from_settings(settings),
+            oracle_runner_factory=active_oracle_factory,
         )
     )
     report.manifest = build_manifest(
@@ -522,6 +549,7 @@ def eval_command(
         repeat=repeat,
         network=eval_network,
         image_digest=image_digest,
+        oracle_execution=("container" if backend == "docker" else "host"),
     )
     if compare_to is not None:
         try:

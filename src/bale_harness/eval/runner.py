@@ -41,13 +41,20 @@ from bale_harness.eval.evidence import EvidenceLayout, write_task_evidence
 from bale_harness.eval.integrity import IntegrityResult, check_integrity, render_diff
 from bale_harness.eval.manifest import EvalManifest
 from bale_harness.eval.metrics import EvalMetrics, compute_metrics
-from bale_harness.eval.oracle import OracleEvaluation, build_eval_env, evaluate_oracle
+from bale_harness.eval.oracle import (
+    CommandRunner,
+    OracleEvaluation,
+    build_eval_env,
+    evaluate_oracle,
+)
 from bale_harness.eval.scenarios import run_scenario
 from bale_harness.eval.task import Check, EvalTask, EvalTaskV2, fixture_directory
 from bale_harness.providers import FakeProvider, ModelProvider
 
 ProviderFactory = Callable[[EvalTask | EvalTaskV2], ModelProvider]
 SandboxFactory = Callable[[Path], Sandbox]
+# Built per task with the verification workspace and that task's evidence dir.
+OracleRunnerFactory = Callable[[Path, Path], CommandRunner]
 OutcomeStatus = Literal["passed", "failed", "error"]
 
 
@@ -368,6 +375,7 @@ async def run_task(
     base_dir: Path | None = None,
     evidence_dir: Path | None = None,
     cost_rates: CostRates | None = None,
+    oracle_runner_factory: OracleRunnerFactory | None = None,
 ) -> TaskOutcome:
     """Run one task; v2 tasks use the three-workspace integrity/oracle flow."""
     if isinstance(task, EvalTaskV2):
@@ -379,6 +387,7 @@ async def run_task(
             base_dir,
             evidence_dir,
             cost_rates=cost_rates,
+            oracle_runner_factory=oracle_runner_factory,
         )
     return await _run_v1_task(
         task,
@@ -480,6 +489,7 @@ async def _run_v2_task(
     base_dir: Path | None = None,
     evidence_dir: Path | None = None,
     cost_rates: CostRates | None = None,
+    oracle_runner_factory: OracleRunnerFactory | None = None,
 ) -> TaskOutcome:
     """Three-workspace execution: pristine diff, integrity gate, oracle verify."""
     started = time.perf_counter()
@@ -517,7 +527,17 @@ async def _run_v2_task(
         check_results = evaluate_checks(verification, task.oracle.file_checks)
 
         oracle_started = time.perf_counter()
-        oracle_eval = evaluate_oracle(task.oracle, verification, evidence, env=env)
+        # The verifier runs against ``verification`` (never the agent workspace)
+        # so hidden tests stay invisible to the model. A container runner is
+        # created here, after hidden injection, with evidence bind-mounted back.
+        oracle_runner = (
+            oracle_runner_factory(verification, evidence)
+            if oracle_runner_factory is not None
+            else None
+        )
+        oracle_eval = evaluate_oracle(
+            task.oracle, verification, evidence, env=env, runner=oracle_runner
+        )
         await _emit_verifier_span(
             tracer, task.id, oracle_eval, _elapsed_ms(oracle_started)
         )
@@ -606,6 +626,7 @@ def preflight_task(
     base_dir: Path,
     env: dict[str, str] | None = None,
     timeout_s: float = 60.0,
+    oracle_runner_factory: OracleRunnerFactory | None = None,
 ) -> PreflightResult:
     """Validate task data quality before any model is run.
 
@@ -653,11 +674,33 @@ def preflight_task(
 
         _inject_verifier(base_dir, task.id, pristine)
         _inject_verifier(base_dir, task.id, gold)
+        pristine_evidence = evidence / "pristine"
+        gold_evidence = evidence / "gold"
+        pristine_evidence.mkdir(parents=True, exist_ok=True)
+        gold_evidence.mkdir(parents=True, exist_ok=True)
         pristine_eval = evaluate_oracle(
-            task.oracle, pristine, evidence / "pristine", run_env, timeout_s
+            task.oracle,
+            pristine,
+            pristine_evidence,
+            run_env,
+            timeout_s,
+            runner=(
+                oracle_runner_factory(pristine, pristine_evidence)
+                if oracle_runner_factory is not None
+                else None
+            ),
         )
         gold_eval = evaluate_oracle(
-            task.oracle, gold, evidence / "gold", run_env, timeout_s
+            task.oracle,
+            gold,
+            gold_evidence,
+            run_env,
+            timeout_s,
+            runner=(
+                oracle_runner_factory(gold, gold_evidence)
+                if oracle_runner_factory is not None
+                else None
+            ),
         )
 
         f2p_failed = pristine_eval.f2p.status == "failed"
@@ -701,6 +744,7 @@ async def run_tasks(
     repeat: int = 1,
     preflight_results: list[PreflightResult] | None = None,
     cost_rates: CostRates | None = None,
+    oracle_runner_factory: OracleRunnerFactory | None = None,
 ) -> EvalReport:
     """Run tasks sequentially, each task ``repeat`` times, with fresh workspaces."""
     factory: ProviderFactory = provider_factory or (lambda task: FakeProvider())
@@ -735,6 +779,7 @@ async def run_tasks(
                 base_dir,
                 evidence_dir,
                 cost_rates=cost_rates,
+                oracle_runner_factory=oracle_runner_factory,
             )
             outcome.repeat_index = repeat_index
             outcomes.append(outcome)

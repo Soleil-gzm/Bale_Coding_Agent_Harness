@@ -8,13 +8,14 @@ with a reported failure is still a failure.
 
 from __future__ import annotations
 
+import asyncio
 import os
 import subprocess
 import time
 import xml.etree.ElementTree as ET
 from dataclasses import dataclass, field
-from pathlib import Path
-from typing import Literal
+from pathlib import Path, PurePosixPath
+from typing import Literal, Protocol
 
 from bale_harness.eval.task import OracleSpec
 
@@ -126,6 +127,133 @@ def _is_pytest_command(argv: list[str]) -> bool:
     )
 
 
+class CommandRunner(Protocol):
+    """Execution contract for one oracle command.
+
+    The host adapter keeps the historical subprocess behaviour; the container
+    adapter runs the same argv inside an isolated verification container. Both
+    return the normalized tuple so JUnit parsing stays identical.
+    """
+
+    name: str
+
+    def run(
+        self,
+        argv: list[str],
+        *,
+        cwd: Path,
+        env: dict[str, str],
+        timeout_s: float,
+    ) -> tuple[int, str, bool, int]:
+        """Return ``(exit_code, combined_output, timed_out, duration_ms)``."""
+
+
+class HostCommandRunner:
+    """Run oracle commands on the host with a sanitized environment."""
+
+    name = "host"
+
+    def run(
+        self,
+        argv: list[str],
+        *,
+        cwd: Path,
+        env: dict[str, str],
+        timeout_s: float,
+    ) -> tuple[int, str, bool, int]:
+        start = time.monotonic()
+        timed_out = False
+        try:
+            completed = subprocess.run(
+                argv,
+                cwd=str(cwd),
+                env=env,
+                capture_output=True,
+                text=True,
+                timeout=timeout_s,
+            )
+            exit_code = completed.returncode
+            output = (completed.stdout or "") + (completed.stderr or "")
+        except subprocess.TimeoutExpired:
+            timed_out = True
+            exit_code = -1
+            output = f"oracle command timed out after {timeout_s}s"
+        except OSError as error:
+            raise OracleError(
+                f"failed to execute oracle command {argv}: {error}"
+            ) from error
+        return exit_code, output, timed_out, int((time.monotonic() - start) * 1000)
+
+
+class SandboxCommandRunner:
+    """Run oracle commands in a dedicated container-bound sandbox.
+
+    ``map_junit_path`` translates a host evidence path to the in-container
+    evidence mount so pytest writes XML where the harness can read it back.
+    The sandbox must be created for the verification workspace, never for the
+    agent workspace: hidden tests are injected only after the model finishes.
+    """
+
+    name = "container"
+
+    def __init__(
+        self,
+        sandbox: object,
+        *,
+        evidence_dir: Path,
+        container_evidence: str = "/bale-evidence",
+    ) -> None:
+        self._sandbox = sandbox
+        self._evidence_dir = Path(evidence_dir).resolve()
+        self._container_evidence = container_evidence.rstrip("/")
+
+    def map_junit_path(self, path: Path) -> PurePosixPath:
+        """Map a host evidence path to its in-container POSIX mount path."""
+        resolved = Path(path).resolve()
+        relative = resolved.relative_to(self._evidence_dir)
+        return PurePosixPath(self._container_evidence) / PurePosixPath(
+            relative.as_posix()
+        )
+
+    def run(
+        self,
+        argv: list[str],
+        *,
+        cwd: Path,
+        env: dict[str, str],
+        timeout_s: float,
+    ) -> tuple[int, str, bool, int]:
+        mapped = [self._rewrite_junit_arg(arg) for arg in argv]
+        try:
+            result = asyncio.run(
+                self._sandbox.run(  # type: ignore[attr-defined]
+                    mapped,
+                    cwd=str(cwd),
+                    timeout_s=timeout_s,
+                    extra_env=env,
+                )
+            )
+        except Exception as error:  # sandbox violations become oracle errors
+            raise OracleError(
+                f"failed to execute oracle command in container {mapped}: {error}"
+            ) from error
+        output = (result.stdout or "") + (result.stderr or "")
+        exit_code = result.exit_code if result.exit_code is not None else -1
+        return exit_code, output, bool(result.timed_out), result.duration_ms
+
+    def _rewrite_junit_arg(self, arg: str) -> str:
+        prefix = "--junitxml="
+        if not arg.startswith(prefix):
+            return arg
+        host_path = Path(arg[len(prefix) :])
+        try:
+            return f"{prefix}{self.map_junit_path(host_path)}"
+        except ValueError:
+            # Arguments outside evidence are left untouched; parse_junit will
+            # surface a missing report rather than silently passing.
+            return arg
+
+
 def run_command(
     argv: list[str],
     cwd: Path,
@@ -133,8 +261,10 @@ def run_command(
     timeout_s: float,
     log_path: Path,
     junit_path: Path | None = None,
+    runner: CommandRunner | None = None,
 ) -> CommandResult:
     """Run ``argv`` without a shell, capture output, and request JUnit XML."""
+    runner = runner or HostCommandRunner()
     argv = list(argv)
     is_pytest = _is_pytest_command(argv)
     if is_pytest and junit_path is not None:
@@ -143,28 +273,9 @@ def run_command(
         junit_path = Path(junit_path).resolve()
         argv = argv + [f"--junitxml={junit_path}", "-p", "no:cacheprovider"]
 
-    start = time.monotonic()
-    timed_out = False
-    try:
-        completed = subprocess.run(
-            argv,
-            cwd=str(cwd),
-            env=env,
-            capture_output=True,
-            text=True,
-            timeout=timeout_s,
-        )
-        exit_code = completed.returncode
-        output = (completed.stdout or "") + (completed.stderr or "")
-    except subprocess.TimeoutExpired:
-        timed_out = True
-        exit_code = -1
-        output = f"oracle command timed out after {timeout_s}s"
-    except OSError as error:
-        raise OracleError(
-            f"failed to execute oracle command {argv}: {error}"
-        ) from error
-    duration_ms = int((time.monotonic() - start) * 1000)
+    exit_code, output, timed_out, duration_ms = runner.run(
+        argv, cwd=cwd, env=env, timeout_s=timeout_s
+    )
 
     if len(output) > _LOG_CAP_CHARS:
         output = output[:_LOG_CAP_CHARS] + "\n...[truncated]"
@@ -228,6 +339,7 @@ def evaluate_group(
     name: str,
     env: dict[str, str] | None = None,
     timeout_s: float = 60.0,
+    runner: CommandRunner | None = None,
 ) -> OracleGroupResult:
     """Run one oracle group's commands and aggregate their JUnit results."""
     run_env = env if env is not None else build_eval_env()
@@ -240,7 +352,13 @@ def evaluate_group(
         junit_path = evidence_dir / f"{name}_{index}.xml"
         try:
             result = run_command(
-                argv, verification_dir, run_env, timeout_s, log_path, junit_path
+                argv,
+                verification_dir,
+                run_env,
+                timeout_s,
+                log_path,
+                junit_path,
+                runner=runner,
             )
         except OracleError as error:
             error_msg = str(error)
@@ -296,15 +414,23 @@ def evaluate_oracle(
     evidence_dir: Path,
     env: dict[str, str] | None = None,
     timeout_s: float = 60.0,
+    runner: CommandRunner | None = None,
 ) -> OracleEvaluation:
     """Evaluate all oracle groups; each runs even if an earlier group fails."""
     f2p = evaluate_group(
-        spec.f2p, None, verification_dir, evidence_dir, "f2p", env, timeout_s
+        spec.f2p, None, verification_dir, evidence_dir, "f2p", env, timeout_s, runner
     )
     p2p = evaluate_group(
-        spec.p2p, None, verification_dir, evidence_dir, "p2p", env, timeout_s
+        spec.p2p, None, verification_dir, evidence_dir, "p2p", env, timeout_s, runner
     )
     hidden = evaluate_group(
-        spec.hidden, None, verification_dir, evidence_dir, "hidden", env, timeout_s
+        spec.hidden,
+        None,
+        verification_dir,
+        evidence_dir,
+        "hidden",
+        env,
+        timeout_s,
+        runner,
     )
     return OracleEvaluation(f2p=f2p, p2p=p2p, hidden=hidden)

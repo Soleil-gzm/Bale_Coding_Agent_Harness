@@ -6,7 +6,13 @@ from pathlib import Path
 import pytest
 
 from bale_harness.eval import OracleError, OracleSpec, evaluate_oracle, parse_junit
-from bale_harness.eval.oracle import build_eval_env, evaluate_group, run_command
+from bale_harness.eval.oracle import (
+    HostCommandRunner,
+    SandboxCommandRunner,
+    build_eval_env,
+    evaluate_group,
+    run_command,
+)
 
 PY = [sys.executable, "-m", "pytest", "-q"]
 BUGGY = "def total(price, qty):\n    return price * qty\n"
@@ -159,3 +165,84 @@ def test_relative_evidence_dir_still_finds_junit(
 
     assert group.status == "passed", group.error
     assert (tmp_path / "relative-evidence" / "f2p_0.xml").is_file()
+
+
+class FakeSandbox:
+    """Minimal sandbox that writes mocked JUnit via a simulated bind mount."""
+
+    def __init__(self, xml_body: str, evidence_dir: Path) -> None:
+        self.xml_body = xml_body
+        self.evidence_dir = evidence_dir
+        self.calls: list[tuple[list[str], str]] = []
+
+    async def run(self, command, *, cwd=".", timeout_s=120.0, extra_env=None):
+        self.calls.append((list(command), str(cwd)))
+        junit_arg = next(a for a in command if a.startswith("--junitxml="))
+        container_path = junit_arg.split("=", 1)[1]
+        # Simulate the /bale-evidence bind mount writing back to the host dir.
+        relative = container_path.split("/bale-evidence/", 1)[1]
+        host_path = self.evidence_dir / relative
+        host_path.parent.mkdir(parents=True, exist_ok=True)
+        host_path.write_text(self.xml_body, encoding="utf-8")
+        from bale_harness.agent.sandbox import ExecResult
+
+        return ExecResult(command=list(command), exit_code=0, stdout="ok", stderr="")
+
+
+def _junit_xml() -> str:
+    return (
+        '<?xml version="1.0"?><testsuites><testsuite>'
+        '<testcase classname="tests.test_pricing" name="test_f2p_discount" '
+        'file="tests/test_pricing.py" line="1"/>'
+        "</testsuite></testsuites>"
+    )
+
+
+def test_sandbox_runner_maps_junit_path_and_is_used(tmp_path: Path) -> None:
+    ws = _make_workspace(tmp_path, fixed=True)
+    evidence = tmp_path / "evidence"
+    sandbox = FakeSandbox(_junit_xml(), evidence)
+    runner = SandboxCommandRunner(sandbox, evidence_dir=evidence)
+
+    group = evaluate_group(
+        [["python", "-m", "pytest", "-q"]],
+        None,
+        verification_dir=ws,
+        evidence_dir=evidence,
+        name="f2p",
+        env=build_eval_env(),
+        runner=runner,
+    )
+
+    assert group.status == "passed"
+    assert group.total == 1
+    assert len(sandbox.calls) == 1
+    command = sandbox.calls[0][0]
+    junit_arg = next(a for a in command if a.startswith("--junitxml="))
+    assert "/bale-evidence/f2p_0.xml" in junit_arg
+    # Host-side evidence is written back for the harness to parse.
+    assert (evidence / "f2p_0.xml").is_file()
+    assert (evidence / "f2p_0.log").is_file()
+
+
+def test_sandbox_runner_rejects_junit_outside_evidence(tmp_path: Path) -> None:
+    evidence = tmp_path / "evidence"
+    runner = SandboxCommandRunner(
+        FakeSandbox(_junit_xml(), evidence), evidence_dir=evidence
+    )
+    outside = tmp_path / "elsewhere" / "result.xml"
+
+    with pytest.raises(ValueError):
+        runner.map_junit_path(outside)
+
+
+def test_host_runner_is_default_and_preserves_behaviour(tmp_path: Path) -> None:
+    ws = _make_workspace(tmp_path, fixed=True)
+    result = evaluate_oracle(
+        _spec(),
+        ws,
+        tmp_path / "evidence",
+        env=build_eval_env(),
+        runner=HostCommandRunner(),
+    )
+    assert result.all_passed

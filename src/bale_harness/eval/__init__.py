@@ -34,9 +34,12 @@ from bale_harness.eval.manifest import (
 )
 from bale_harness.eval.metrics import EvalMetrics, compute_metrics
 from bale_harness.eval.oracle import (
+    CommandRunner,
+    HostCommandRunner,
     OracleError,
     OracleEvaluation,
     OracleGroupResult,
+    SandboxCommandRunner,
     evaluate_oracle,
     parse_junit,
 )
@@ -77,6 +80,7 @@ __all__ = [
     "CategoryDelta",
     "Check",
     "CheckResult",
+    "CommandRunner",
     "Comparison",
     "ComparisonVerdict",
     "DatasetFingerprint",
@@ -89,6 +93,7 @@ __all__ = [
     "EvalTaskV2",
     "EvidenceLayout",
     "GitFingerprint",
+    "HostCommandRunner",
     "IntegrityResult",
     "IntegritySpec",
     "InterruptController",
@@ -101,6 +106,7 @@ __all__ = [
     "PreflightResult",
     "PromptFingerprint",
     "REPORT_SCHEMA_VERSION",
+    "SandboxCommandRunner",
     "SandboxFingerprint",
     "ScenarioResult",
     "ScenarioSpec",
