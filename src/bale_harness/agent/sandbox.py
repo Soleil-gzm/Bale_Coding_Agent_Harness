@@ -16,6 +16,7 @@ import shutil
 import subprocess
 import sys
 import time
+from collections.abc import Sequence
 from pathlib import Path
 from typing import Protocol
 from uuid import uuid4
@@ -275,6 +276,23 @@ def parse_docker_inspect(stdout: str) -> str | None:
     return None
 
 
+def parse_repo_digest(stdout: str) -> str | None:
+    """Return a fully qualified ``name@sha256:...`` pull reference.
+
+    ``docker image inspect --format '{{index .RepoDigests 0}}'`` yields a
+    registry digest that other machines can pull. ``{{.Id}}`` is a local-only
+    image ID and must not be published as a reproducible reference.
+    """
+    text = (stdout or "").strip()
+    if not text:
+        return None
+    for line in text.splitlines():
+        candidate = line.strip()
+        if "@sha256:" in candidate:
+            return candidate
+    return None
+
+
 DEFAULT_DOCKER_IMAGE = "python:3.11-slim"
 DOCKER_WORKSPACE = "/workspace"
 
@@ -300,6 +318,7 @@ class DockerSandbox:
         pids_limit: int = 256,
         user: str = "10001:10001",
         docker_bin: str = "docker",
+        writable_mounts: Sequence[tuple[Path, str]] = (),
     ) -> None:
         self._guard = WorkspaceGuard(workspace)
         self._image = image
@@ -309,7 +328,11 @@ class DockerSandbox:
         self._pids_limit = pids_limit
         self._user = user
         self._docker_bin = docker_bin
+        # Extra host:container pairs mounted read-write. Used by the oracle
+        # verifier to stream JUnit XML back without exposing hidden tests.
+        self._writable_mounts = tuple(writable_mounts)
         self._image_digest: str | None = None
+        self._image_ref: str | None = None
         self._image_digest_loaded: bool = False
 
     @property
@@ -318,13 +341,24 @@ class DockerSandbox:
 
     @property
     def image_digest(self) -> str | None:
-        """Resolve the image digest once; lookup failures stay ``None``."""
+        """Resolve a pullable repo digest, falling back to the local image ID.
+
+        A repo digest (``name@sha256:...``) is recorded when the image was
+        pushed to a registry. The local ``{{.Id}}`` stays as a fallback for
+        locally built images, but it cannot be pulled on another machine.
+        """
         if not self._image_digest_loaded:
-            self._image_digest = self._resolve_image_digest()
+            self._image_digest, self._image_ref = self._resolve_image_digest()
             self._image_digest_loaded = True
         return self._image_digest
 
-    def _resolve_image_digest(self) -> str | None:
+    @property
+    def image_ref(self) -> str | None:
+        """Fully qualified pull reference, or ``None`` for local-only images."""
+        _ = self.image_digest  # force one-time resolution
+        return self._image_ref
+
+    def _inspect(self, template: str) -> str | None:
         try:
             completed = subprocess.run(
                 [
@@ -332,7 +366,7 @@ class DockerSandbox:
                     "image",
                     "inspect",
                     "--format",
-                    "{{.Id}}",
+                    template,
                     self._image,
                 ],
                 capture_output=True,
@@ -344,7 +378,14 @@ class DockerSandbox:
             return None
         if completed.returncode != 0:
             return None
-        return parse_docker_inspect(completed.stdout)
+        return completed.stdout or None
+
+    def _resolve_image_digest(self) -> tuple[str | None, str | None]:
+        repo = parse_repo_digest(self._inspect("{{index .RepoDigests 0}}") or "")
+        if repo is not None:
+            return repo.split("@", 1)[1], repo
+        local = parse_docker_inspect(self._inspect("{{.Id}}") or "")
+        return local, None
 
     def _require_docker(self) -> None:
         if shutil.which(self._docker_bin) is not None:
@@ -418,6 +459,13 @@ class DockerSandbox:
             "--workdir",
             workdir,
         ]
+        for host_path, container_path in self._writable_mounts:
+            args.extend(
+                [
+                    "-v",
+                    f"{host_path.resolve()}:{container_path}:rw",
+                ]
+            )
         for key, value in sorted((extra_env or {}).items()):
             args.extend(["-e", f"{key}={value}"])
         args.extend([self._image, *argv])
@@ -516,6 +564,7 @@ def create_sandbox(
     pids_limit: int = 256,
     user: str = "10001:10001",
     docker_bin: str = "docker",
+    writable_mounts: Sequence[tuple[Path, str]] = (),
 ) -> Sandbox:
     """Build the configured execution sandbox for ``workspace``."""
     if backend == "local":
@@ -530,5 +579,6 @@ def create_sandbox(
             pids_limit=pids_limit,
             user=user,
             docker_bin=docker_bin,
+            writable_mounts=writable_mounts,
         )
     raise ValueError(f"unsupported sandbox backend: {backend}")
