@@ -9,6 +9,7 @@ inputs produce identical fingerprints. Secrets are never recorded.
 import hashlib
 import json
 import platform
+import re
 import subprocess
 import tempfile
 from collections.abc import Sequence
@@ -92,6 +93,18 @@ class DatasetFingerprint(BaseModel):
     file_count: int = Field(default=0, ge=0)
 
 
+class OracleFingerprint(BaseModel):
+    """Environment that judged F2P/P2P/hidden, distinct from the agent sandbox."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    execution: str = "host"
+    image_digest: str | None = None
+    image_ref: str | None = None
+    python_version: str = ""
+    pytest_version: str = ""
+
+
 class EvalManifest(BaseModel):
     """Everything needed to decide whether two reports are comparable."""
 
@@ -111,6 +124,7 @@ class EvalManifest(BaseModel):
     feature_flags: dict[str, str | int | bool | float] = Field(default_factory=dict)
     hermetic: bool = False
     oracle_execution: str = "host"
+    oracle: OracleFingerprint = Field(default_factory=OracleFingerprint)
 
     def comparability_fields(self) -> dict[str, str]:
         """Flatten the fields a baseline comparison must match."""
@@ -127,6 +141,14 @@ class EvalManifest(BaseModel):
                 f"{self.sandbox.network}:{self.sandbox.memory}:"
                 f"{self.sandbox.cpus}:{self.sandbox.pids_limit}:{self.sandbox.user}:"
                 f"{self.sandbox.image_digest or ''}"
+            ),
+            # A baseline judged on the host must never be silently compared
+            # with one judged inside a container: that changes the verdict
+            # definition even when model and dataset are identical.
+            "oracle_execution": self.oracle_execution,
+            "oracle": (
+                f"{self.oracle.image_digest or ''}:"
+                f"{self.oracle.python_version}:{self.oracle.pytest_version}"
             ),
         }
 
@@ -214,6 +236,36 @@ def _tool_fingerprint() -> ToolFingerprint:
     )
 
 
+def pinned_eval_versions(repo_root: Path | None = None) -> tuple[str, str]:
+    """Return ``(python_version, pytest_version)`` pinned by the eval image.
+
+    The image installs from ``docker/eval-requirements.txt`` (hashes copied from
+    requirements.lock), so these versions describe the verifier environment
+    without needing a running Docker daemon at manifest time.
+    """
+    root = repo_root or Path(__file__).resolve().parents[2]
+    python_version = ""
+    pytest_version = ""
+
+    dockerfile = root / "docker" / "eval.Dockerfile"
+    if dockerfile.is_file():
+        base = re.search(
+            r"^ARG BASE_IMAGE=python:([^@\s]+)",
+            dockerfile.read_text(encoding="utf-8"),
+            re.MULTILINE,
+        )
+        if base:
+            python_version = base.group(1)
+
+    requirements = root / "docker" / "eval-requirements.txt"
+    if requirements.is_file():
+        text = requirements.read_text(encoding="utf-8")
+        match = re.search(r"^pytest==([^\s\\]+)", text, re.MULTILINE)
+        if match:
+            pytest_version = match.group(1)
+    return python_version, pytest_version
+
+
 def _git_fingerprint(base_dir: Path) -> GitFingerprint:
     try:
         commit = subprocess.run(
@@ -298,6 +350,10 @@ def build_manifest(
     image_digest: str | None = None,
     hermetic: bool | None = None,
     oracle_execution: str = "host",
+    oracle_image_digest: str | None = None,
+    oracle_image_ref: str | None = None,
+    oracle_python_version: str = "",
+    oracle_pytest_version: str = "",
 ) -> EvalManifest:
     """Assemble the fingerprint set for a run over ``tasks`` under ``base_dir``."""
     dataset = hash_dataset(tasks, base_dir)
@@ -310,9 +366,13 @@ def build_manifest(
     resolved_network = settings.sandbox_network if network is None else network
     git_fingerprint = _git_fingerprint(base_dir)
     if hermetic is None:
+        # Both halves must be sealed: task commands AND the verifier. A host
+        # oracle leaves the verdict dependent on the runner's Python/pytest.
         hermetic = (
             backend == "docker"
             and resolved_network is False
+            and oracle_execution == "container"
+            and oracle_image_ref is not None
             and git_fingerprint.dirty is False
         )
     resolved_run_id = run_id or (
@@ -338,4 +398,11 @@ def build_manifest(
         feature_flags=_feature_flags(settings),
         hermetic=hermetic,
         oracle_execution=oracle_execution,
+        oracle=OracleFingerprint(
+            execution=oracle_execution,
+            image_digest=oracle_image_digest,
+            image_ref=oracle_image_ref,
+            python_version=oracle_python_version,
+            pytest_version=oracle_pytest_version,
+        ),
     )

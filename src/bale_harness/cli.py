@@ -40,7 +40,7 @@ from bale_harness.eval.baseline import (
 )
 from bale_harness.eval.compare import ComparisonVerdict, compare_reports
 from bale_harness.eval.evidence import EvidenceLayout, write_manifest, write_report
-from bale_harness.eval.manifest import build_manifest
+from bale_harness.eval.manifest import build_manifest, pinned_eval_versions
 from bale_harness.eval.oracle import CommandRunner, SandboxCommandRunner
 from bale_harness.eval.report import render_markdown
 from bale_harness.eval.runner import (
@@ -474,6 +474,8 @@ def eval_command(
             "docker executable not found; install Docker or use --sandbox local"
         )
     image = sandbox_image or settings.sandbox_image
+    repo_root = Path(__file__).resolve().parents[2]
+    py_version, pytest_version = pinned_eval_versions(repo_root)
     # Docker eval runs are forced off-network; local keeps the settings value.
     eval_network = False if backend == "docker" else settings.sandbox_network
     image_digest: str | None = None
@@ -489,6 +491,11 @@ def eval_command(
             user=settings.sandbox_user,
         )
         image_digest = probe.image_digest
+        oracle_image_digest = image_digest
+        oracle_image_ref = probe.image_ref
+    else:
+        oracle_image_digest = None
+        oracle_image_ref = None
 
     def sandbox_factory(workspace: Path) -> Sandbox:
         return create_sandbox(
@@ -550,6 +557,10 @@ def eval_command(
         network=eval_network,
         image_digest=image_digest,
         oracle_execution=("container" if backend == "docker" else "host"),
+        oracle_image_digest=oracle_image_digest,
+        oracle_image_ref=oracle_image_ref,
+        oracle_python_version=py_version,
+        oracle_pytest_version=pytest_version,
     )
     if compare_to is not None:
         try:

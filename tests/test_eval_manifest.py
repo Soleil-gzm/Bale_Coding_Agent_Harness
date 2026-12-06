@@ -175,3 +175,67 @@ def test_comparability_sandbox_includes_image_digest(tmp_path: Path) -> None:
     assert left_sandbox != right_sandbox
     assert "sha256:aaa" in left_sandbox
     assert "sha256:bbb" in right_sandbox
+
+
+def test_oracle_fingerprint_enters_comparability(tmp_path: Path) -> None:
+    task = {"id": "t1", "fixture": "f1", "message": "do t1", "checks": []}
+    (tmp_path / "tasks.json").write_text(json.dumps([task]), encoding="utf-8")
+    tasks = [EvalTask.model_validate(task)]
+
+    host = build_manifest(
+        tasks,
+        tmp_path,
+        Settings(),
+        sandbox_backend="docker",
+        oracle_execution="host",
+    )
+    container = build_manifest(
+        tasks,
+        tmp_path,
+        Settings(),
+        sandbox_backend="docker",
+        oracle_execution="container",
+        oracle_image_digest="sha256:aaa",
+        oracle_image_ref="ghcr.io/example/bale-eval@sha256:aaa",
+        oracle_python_version="3.11-slim",
+        oracle_pytest_version="9.2.0",
+    )
+
+    assert host.oracle_execution == "host"
+    assert container.oracle.execution == "container"
+    assert host.comparability_fields()["oracle_execution"] == "host"
+    assert container.comparability_fields()["oracle_execution"] == "container"
+    assert host.comparability_fields() != container.comparability_fields()
+    # Host judgement must never be labelled hermetic.
+    assert host.hermetic is False
+    # Container judgement without a pullable ref is still not hermetic.
+    assert container.hermetic is False
+
+
+def test_hermetic_requires_container_oracle_and_pullable_ref(tmp_path: Path) -> None:
+    task = {"id": "t1", "fixture": "f1", "message": "do t1", "checks": []}
+    (tmp_path / "tasks.json").write_text(json.dumps([task]), encoding="utf-8")
+    tasks = [EvalTask.model_validate(task)]
+
+    manifest = build_manifest(
+        tasks,
+        tmp_path,
+        Settings(),
+        sandbox_backend="docker",
+        network=False,
+        oracle_execution="container",
+        oracle_image_ref="ghcr.io/example/bale-eval@sha256:feedface",
+        hermetic=None,
+    )
+    # tmp_path is not a clean git tree, so dirty is None -> not hermetic.
+    assert manifest.hermetic is False
+    assert "ghcr.io/example/bale-eval@sha256:feedface" == manifest.oracle.image_ref
+
+
+def test_pinned_eval_versions_are_read_from_image_files() -> None:
+    from bale_harness.eval.manifest import pinned_eval_versions
+
+    root = Path(__file__).resolve().parents[1]
+    python_version, pytest_version = pinned_eval_versions(root)
+    assert python_version.startswith("3.11")
+    assert pytest_version == "9.2.0"
