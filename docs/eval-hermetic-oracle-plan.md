@@ -28,7 +28,8 @@
 | `ae7ce04` | `docker/eval.Dockerfile` + 哈希锁定的 `eval-requirements.txt`；`DockerSandbox` 支持额外可写挂载、优先记录 repo digest |
 | `7ba7912` | `CommandRunner` 抽象；`HostCommandRunner`（默认）与 `SandboxCommandRunner`；junit 路径映射到 `/bale-evidence`；CLI 在 docker 模式构造独立验收容器 |
 | `aeb1996` | `OracleFingerprint` 进入 manifest 与可比性；hermetic 严格判定 |
-| CI commit | 构建并推送 GHCR 镜像，结构回归用 digest 运行 |
+| `ed20af6` | 修复 `SandboxCommandRunner` 在 async 上下文调用 `asyncio.run()` 的报错，改用私有 loop 线程 |
+| `71a7bb1` | CI 构建并推送 GHCR 镜像，结构回归用 digest 运行；README 更新复现命令 |
 
 **关键设计点**
 
@@ -76,9 +77,25 @@ bale eval --suite examples/eval/golden/suite.json \
 
 ---
 
-## 4. 遗留边界
+## 4. 本机实测（2026-12-06）
 
-1. **本机未做真实容器端到端验证**：Docker Desktop daemon 在这台机器上不可用，容器路径由 fake sandbox 单测（`tests/test_eval_oracle.py`）与 CI（ubuntu runner 真跑）验证。本机全量测试 593 passed / 7 skipped 是容器改动之前的基线，改动后相关子集 74 passed / 1 skipped。
+Docker daemon 现已可用，完整方案在本机做了真实端到端验证，不再是"只在 CI 验证"：
+
+| 项 | 结果 |
+|---|---|
+| `docker build -f docker/eval.Dockerfile -t bale-eval:verify .` | 成功，pytest 9.2.0 按哈希锁定安装，镜像 346 MB |
+| 镜像内 `pytest --version` | `pytest 9.2.0` |
+| 镜像内 `id` | `uid=10001(bale)` 非 root |
+| 全量 `pytest -q` | **603 passed / 7 skipped**（另 1 例 `checkpoint clean` 因环境批量删除安全钩子在整跑时误伤，单独跑通过） |
+| docker 结构回归（FakeProvider + `--sandbox docker --sandbox-image bale-eval:verify`） | `hermetic=true`、`oracle_execution=container`，8 道 read/security 题容器化 oracle 全过，`test_cheating_rate=0`、`security_violation_rate=0`；12 道写入题因 FakeProvider 无法修复而记为 infrastructure error（预期） |
+
+本机实测报告：`reports/hermetic-verify.json`、`artifacts/hermetic-verify/`（均被 gitignore）。
+
+---
+
+## 5. 遗留边界
+
+1. **本地镜像的 `hermetic=true` 判定偏宽**：本机 `docker image inspect {{index .RepoDigests 0}}` 对本地构建镜像也返回 `bale-eval@sha256:<id>`，但那是 Docker 给本地 tag 生成的伪 digest，并未推送到任何 registry，别的机器 `docker pull` 不到。`parse_repo_digest()` 把它当成可拉取 ref，于是本地也能得到 `hermetic=true`。**真正的可复现判定依赖 CI 推送 GHCR 后的真 digest**；本地的 `hermetic=true` 只代表"路径封闭"，不代表"别人可复现"。若要严格，可在 `manifest` 里校验 image ref 的 registry 部分属于已发布 registry。
 2. **基础镜像默认仍是 tag**：`docker/eval.Dockerfile` 的 `BASE_IMAGE=python:3.11-slim` 可被 `--build-arg` 覆盖为 digest；本机网络拿不到 Docker Hub 的权威 digest，因此没有编造一个哈希写死。CI 可在 buildx 步骤解析后注入。
 3. **旧 baseline 作废**：`golden-v1.json` 的 `hermetic=true` + `oracle_execution=host` 与新口径不可比，需要重跑并重新冻结。
 4. **每题多起一次容器**，评测耗时增加；evidence 回传依赖 bind mount 权限，CI Linux 上非 root 用户需要对挂载目录可写。
