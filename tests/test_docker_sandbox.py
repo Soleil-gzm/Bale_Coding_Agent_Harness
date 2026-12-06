@@ -232,11 +232,7 @@ def test_docker_sandbox_image_digest_resolves_and_caches(
         calls.append(args)
         argv = args[0] if args and isinstance(args[0], (list, tuple)) else args
         template = argv[4] if len(argv) > 4 else ""
-        stdout = (
-            "\n"
-            if "RepoDigests" in str(template)
-            else "sha256:resolved\n"
-        )
+        stdout = "\n" if "RepoDigests" in str(template) else "sha256:resolved\n"
         return types.SimpleNamespace(returncode=0, stdout=stdout, stderr="")
 
     monkeypatch.setattr("bale_harness.agent.sandbox.subprocess.run", fake_run)
