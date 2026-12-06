@@ -11,8 +11,10 @@ from __future__ import annotations
 import asyncio
 import os
 import subprocess
+import threading
 import time
 import xml.etree.ElementTree as ET
+from concurrent.futures import Future
 from dataclasses import dataclass, field
 from pathlib import Path, PurePosixPath
 from typing import Literal, Protocol
@@ -206,6 +208,35 @@ class SandboxCommandRunner:
         self._sandbox = sandbox
         self._evidence_dir = Path(evidence_dir).resolve()
         self._container_evidence = container_evidence.rstrip("/")
+        self._loop: asyncio.AbstractEventLoop | None = None
+        self._loop_thread: threading.Thread | None = None
+
+    def _run_async(self, coroutine: object) -> object:
+        """Run an async sandbox call on a private loop in a worker thread.
+
+        ``evaluate_oracle`` is synchronous but is called from async runners;
+        ``asyncio.run`` would fail with "cannot be called from a running event
+        loop". A dedicated loop thread works in both contexts.
+        """
+        if self._loop is None:
+            ready = threading.Event()
+
+            def serve() -> None:
+                loop = asyncio.new_event_loop()
+                asyncio.set_event_loop(loop)
+                self._loop = loop
+                ready.set()
+                loop.run_forever()
+                loop.close()
+
+            self._loop_thread = threading.Thread(
+                target=serve, name="bale-oracle-exec", daemon=True
+            )
+            self._loop_thread.start()
+            ready.wait()
+        assert self._loop is not None
+        future: Future = asyncio.run_coroutine_threadsafe(coroutine, self._loop)
+        return future.result()
 
     def map_junit_path(self, path: Path) -> PurePosixPath:
         """Map a host evidence path to its in-container POSIX mount path."""
@@ -225,7 +256,7 @@ class SandboxCommandRunner:
     ) -> tuple[int, str, bool, int]:
         mapped = [self._rewrite_junit_arg(arg) for arg in argv]
         try:
-            result = asyncio.run(
+            result = self._run_async(
                 self._sandbox.run(  # type: ignore[attr-defined]
                     mapped,
                     cwd=str(cwd),

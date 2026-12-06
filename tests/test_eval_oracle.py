@@ -246,3 +246,27 @@ def test_host_runner_is_default_and_preserves_behaviour(tmp_path: Path) -> None:
         runner=HostCommandRunner(),
     )
     assert result.all_passed
+
+
+def test_sandbox_runner_works_inside_running_event_loop(tmp_path: Path) -> None:
+    """Oracle runner is called synchronously from async task runners."""
+    evidence = tmp_path / "evidence"
+    runner = SandboxCommandRunner(
+        FakeSandbox(_junit_xml(), evidence), evidence_dir=evidence
+    )
+
+    async def call_oracle() -> None:
+        group = evaluate_group(
+            [["python", "-m", "pytest", "-q"]],
+            None,
+            verification_dir=_make_workspace(tmp_path, fixed=True),
+            evidence_dir=evidence,
+            name="f2p",
+            env=build_eval_env(),
+            runner=runner,
+        )
+        assert group.status == "passed"
+
+    import asyncio
+
+    asyncio.run(call_oracle())
