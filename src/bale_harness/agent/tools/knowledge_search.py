@@ -103,9 +103,16 @@ class SearchKnowledgeTool(BaseTool):
                 response.raise_for_status()
                 payload = response.json()
         except httpx.HTTPError as exc:
-            return error("search_knowledge", f"knowledge service error: {exc}", "service_error", start)
+            return error(
+                "search_knowledge",
+                f"knowledge service error: {exc}",
+                "service_error",
+                start,
+            )
         except ValueError as exc:
-            return error("search_knowledge", f"invalid response: {exc}", "bad_response", start)
+            return error(
+                "search_knowledge", f"invalid response: {exc}", "bad_response", start
+            )
 
         if not payload.get("success"):
             message = payload.get("message", "search failed")

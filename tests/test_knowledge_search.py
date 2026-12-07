@@ -9,7 +9,6 @@ from bale_harness.agent.tools.knowledge_search import (
     build_knowledge_tools,
     format_hits,
 )
-from bale_harness.contracts import ToolResult
 
 
 class _FakeResponse:
