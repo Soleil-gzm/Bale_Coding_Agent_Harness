@@ -207,6 +207,20 @@ class SandboxCommandRunner:
     ) -> None:
         self._sandbox = sandbox
         self._evidence_dir = Path(evidence_dir).resolve()
+        self._evidence_dir.mkdir(parents=True, exist_ok=True)
+        # The oracle container runs as the configured sandbox user (default
+        # 10001:10001), but on POSIX CI runners this directory is created by
+        # the host user (e.g. 1001, mode 0755). Without a writable bind mount
+        # pytest cannot create --junitxml and every pytest task reports
+        # "junit xml not found". Docker Desktop masks this on Windows; Linux
+        # CI does not. Make the leaf directory writable by any uid so the
+        # evidence always survives the container exit.
+        try:
+            self._evidence_dir.chmod(0o777)
+        except OSError:
+            # Filesystems without POSIX permissions (e.g. some Windows
+            # mounts) do not need this; the bind mount is already writable.
+            pass
         self._container_evidence = container_evidence.rstrip("/")
         self._loop: asyncio.AbstractEventLoop | None = None
         self._loop_thread: threading.Thread | None = None

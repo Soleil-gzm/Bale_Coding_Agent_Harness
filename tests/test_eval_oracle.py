@@ -1,5 +1,6 @@
 """Tests for the oracle command executor and JUnit parser (E1 commit 2)."""
 
+import os
 import sys
 from pathlib import Path
 
@@ -255,6 +256,18 @@ def test_sandbox_runner_does_not_leak_host_path_into_container(tmp_path: Path) -
     assert "PATH" not in passed_env  # host PATH must not shadow image toolchain
     assert "HOME" not in passed_env
     assert passed_env.get("PYTHONIOENCODING") == "utf-8"
+
+
+def test_sandbox_runner_makes_evidence_writable_for_container(tmp_path: Path) -> None:
+    evidence = tmp_path / "evidence"
+    evidence.mkdir(mode=0o700)
+
+    SandboxCommandRunner(FakeSandbox(_junit_xml(), evidence), evidence_dir=evidence)
+
+    # The oracle container (uid 10001) needs write access to this bind mount.
+    # Windows ignores POSIX mode bits, so only assert on POSIX filesystems.
+    if os.name == "posix":
+        assert evidence.stat().st_mode & 0o022
 
 
 def test_sandbox_runner_rejects_junit_outside_evidence(tmp_path: Path) -> None:
