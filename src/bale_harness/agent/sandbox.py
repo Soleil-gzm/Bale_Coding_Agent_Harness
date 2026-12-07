@@ -289,7 +289,14 @@ def parse_repo_digest(stdout: str) -> str | None:
     for line in text.splitlines():
         candidate = line.strip()
         if "@sha256:" in candidate:
-            return candidate
+            name = candidate.split("@", 1)[0]
+            # Locally built images also get a name@sha256 entry for their own
+            # tag, but without a registry domain that digest was never pushed
+            # and cannot be pulled from another machine. Requiring a domain
+            # keeps those local-only entries out of the pullable reference.
+            first = name.split("/", 1)[0]
+            if "/" in name and ("." in first or ":" in first or first == "localhost"):
+                return candidate
     return None
 
 

@@ -95,7 +95,7 @@ Docker daemon 现已可用，完整方案在本机做了真实端到端验证，
 
 ## 5. 遗留边界
 
-1. **本地镜像的 `hermetic=true` 判定偏宽**：本机 `docker image inspect {{index .RepoDigests 0}}` 对本地构建镜像也返回 `bale-eval@sha256:<id>`，但那是 Docker 给本地 tag 生成的伪 digest，并未推送到任何 registry，别的机器 `docker pull` 不到。`parse_repo_digest()` 把它当成可拉取 ref，于是本地也能得到 `hermetic=true`。**真正的可复现判定依赖 CI 推送 GHCR 后的真 digest**；本地的 `hermetic=true` 只代表"路径封闭"，不代表"别人可复现"。若要严格，可在 `manifest` 里校验 image ref 的 registry 部分属于已发布 registry。
+1. **本地镜像的伪 repo digest（已修复）**：本机 `docker image inspect {{index .RepoDigests 0}}` 对本地构建镜像也返回 `bale-eval@sha256:<id>`，但那是 Docker 给本地 tag 生成的伪 digest，并未推送到任何 registry，别的机器 `docker pull` 不到。早期 `parse_repo_digest()` 把它当成可拉取 ref，导致本地（及 CI fork 回退分支）得到偏宽的 `hermetic=true`，还让 CI 的 structural-regression 回退断言（期望 false）失败。现已修复：`parse_repo_digest()` 只接受 name 带 registry 域名的 digest（如 `ghcr.io/...`、`myregistry:5000/...`），本地 tag 伪 digest 一律忽略、回退到本地 image ID 且 `image_ref=None`。**真正的可复现判定依赖 CI 推送 GHCR 后的真 digest。**
 2. **基础镜像默认仍是 tag**：`docker/eval.Dockerfile` 的 `BASE_IMAGE=python:3.11-slim` 可被 `--build-arg` 覆盖为 digest；本机网络拿不到 Docker Hub 的权威 digest，因此没有编造一个哈希写死。CI 可在 buildx 步骤解析后注入。
 3. **旧 baseline 作废**：`golden-v1.json` 的 `hermetic=true` + `oracle_execution=host` 与新口径不可比，需要重跑并重新冻结。
 4. **每题多起一次容器**，评测耗时增加；evidence 回传依赖 bind mount 权限，CI Linux 上非 root 用户需要对挂载目录可写。

@@ -220,6 +220,16 @@ def test_parse_repo_digest_requires_fully_qualified_reference() -> None:
     assert parse_repo_digest(f"{ref}\n") == ref
     # A local image ID must never be presented as a pullable reference.
     assert parse_repo_digest("sha256:deadbeef") is None
+    # Locally built tags also carry a name@sha256 RepoDigests entry, but
+    # without a registry domain that digest was never pushed and other
+    # machines cannot pull it.
+    assert parse_repo_digest("bale-eval@sha256:deadbeef") is None
+    assert parse_repo_digest("bale-eval:verify@sha256:deadbeef") is None
+    # Registry domains with a port are still fully qualified.
+    assert (
+        parse_repo_digest("myregistry:5000/team/bale@sha256:aa")
+        == "myregistry:5000/team/bale@sha256:aa"
+    )
     assert parse_repo_digest("") is None
 
 
