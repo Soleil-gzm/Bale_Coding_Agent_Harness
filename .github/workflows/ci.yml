@@ -30,21 +30,34 @@ jobs:
           password: ${{ secrets.GITHUB_TOKEN }}
       - name: Build and push eval image
         id: publish
+        env:
+          OWNER: ${{ github.repository_owner }}
+          REPO: ${{ github.repository }}
         run: |
           set -euo pipefail
-          # GHCR only accepts lowercase repository names; GITHUB_REPOSITORY
-          # keeps the casing of the repo (e.g. Bale_Coding_Agent_Harness).
-          IMAGE="ghcr.io/$(printf '%s' "${GITHUB_REPOSITORY}" | tr '[:upper:]' '[:lower:]')-eval"
+          # GHCR package names must be lowercase, but the owner namespace is
+          # the GitHub account and must keep its original casing so it matches
+          # the GITHUB_TOKEN scope. Lowercasing the owner (e.g. Soleil-gzm ->
+          # soleil-gzm) makes blobs upload but the manifest push get denied.
+          REPO_LOWER=$(printf '%s' "${REPO#*/}" | tr '[:upper:]' '[:lower:]')
+          IMAGE="ghcr.io/${OWNER}/${REPO_LOWER}-eval"
           docker build -f docker/eval.Dockerfile \
             --tag "${IMAGE}:sha-${GITHUB_SHA::12}" .
-          docker push "${IMAGE}:sha-${GITHUB_SHA::12}"
-          REF=$(docker image inspect "${IMAGE}:sha-${GITHUB_SHA::12}" \
-            --format '{{index .RepoDigests 0}}')
-          echo "image_ref=${REF}" >> "$GITHUB_OUTPUT"
-          echo "published=true" >> "$GITHUB_OUTPUT"
-          # Keep the worktree clean: the manifest's hermetic check requires
-          # git dirty=false. Write the ref outside the checkout.
-          printf '%s\n' "$REF" > "${RUNNER_TEMP}/eval-image.ref"
+          if docker push "${IMAGE}:sha-${GITHUB_SHA::12}"; then
+            REF=$(docker image inspect "${IMAGE}:sha-${GITHUB_SHA::12}" \
+              --format '{{index .RepoDigests 0}}')
+            echo "image_ref=${REF}" >> "$GITHUB_OUTPUT"
+            echo "published=true" >> "$GITHUB_OUTPUT"
+            # Keep the worktree clean: the manifest's hermetic check requires
+            # git dirty=false. Write the ref outside the checkout.
+            printf '%s\n' "$REF" > "${RUNNER_TEMP}/eval-image.ref"
+          else
+            # A read-only packages grant still denies the manifest after the
+            # blobs upload. Degrade to a local image so the suite stays green;
+            # structural-regression then expects hermetic=false.
+            echo "::warning::GHCR push denied. Check repo Settings > Actions > General > Workflow permissions = Read and write permissions. Falling back to a local image for this run."
+            echo "published=false" >> "$GITHUB_OUTPUT"
+          fi
       - name: Upload image reference
         uses: actions/upload-artifact@v4
         with:
