@@ -86,10 +86,17 @@ Docker daemon 现已可用，完整方案在本机做了真实端到端验证，
 | `docker build -f docker/eval.Dockerfile -t bale-eval:verify .` | 成功，pytest 9.2.0 按哈希锁定安装，镜像 346 MB |
 | 镜像内 `pytest --version` | `pytest 9.2.0` |
 | 镜像内 `id` | `uid=10001(bale)` 非 root |
-| 全量 `pytest -q` | **603 passed / 7 skipped**（另 1 例 `checkpoint clean` 因环境批量删除安全钩子在整跑时误伤，单独跑通过） |
-| docker 结构回归（FakeProvider + `--sandbox docker --sandbox-image bale-eval:verify`） | `hermetic=true`、`oracle_execution=container`，8 道 read/security 题容器化 oracle 全过，`test_cheating_rate=0`、`security_violation_rate=0`；12 道写入题因 FakeProvider 无法修复而记为 infrastructure error（预期） |
+| 全量 `pytest -q` | **606 passed / 7 skipped**（另 1 例 `checkpoint clean` 因环境批量删除安全钩子在整跑时误伤，单独跑通过） |
+| docker 结构回归（FakeProvider + `--sandbox docker --sandbox-image bale-eval:verify`） | `oracle_execution=container`；8 道 read/security 题通过，12 道写入题因 FakeProvider 不修代码记为 `failed`（预期），`errors=0`、`infrastructure_error_rate=0`、`test_cheating_rate=0`、`security_violation_rate=0`；本地镜像 digest 不可拉取，按设计 `hermetic=false` |
 
 本机实测报告：`reports/hermetic-verify.json`、`artifacts/hermetic-verify/`（均被 gitignore）。
+
+### 2026-12-07 CI 实测补充
+
+CI（Linux runner）暴露了两个本机 Windows/Docker Desktop 掩盖的问题，均已修复：
+
+1. **evidence 目录权限**：容器以 `10001:10001` 运行，而 runner 创建的 evidence 目录是宿主 uid 的 `0755`，pytest 写不进 `/bale-evidence`，导致 12 道有 pytest 的题报 `junit xml not found`。`SandboxCommandRunner` 构造时把该目录 chmod 到可写。
+2. **GHCR 镜像名**：`github.repository_owner` 保留 `Soleil-gzm` 的大写，GHCR tag 校验直接拒绝。现在 owner/repo 全部小写、repo 内下划线转连字符，并关闭 buildx attestation manifest；构建或推送失败时降级为本地镜像而不是让 job 变红，结构回归仍以 `hermetic_expected=false` 运行。
 
 ---
 
