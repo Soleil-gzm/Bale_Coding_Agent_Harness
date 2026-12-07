@@ -174,9 +174,11 @@ class FakeSandbox:
         self.xml_body = xml_body
         self.evidence_dir = evidence_dir
         self.calls: list[tuple[list[str], str]] = []
+        self.envs: list[dict[str, str] | None] = []
 
     async def run(self, command, *, cwd=".", timeout_s=120.0, extra_env=None):
         self.calls.append((list(command), str(cwd)))
+        self.envs.append(dict(extra_env) if extra_env is not None else None)
         junit_arg = next(a for a in command if a.startswith("--junitxml="))
         container_path = junit_arg.split("=", 1)[1]
         # Simulate the /bale-evidence bind mount writing back to the host dir.
@@ -223,6 +225,36 @@ def test_sandbox_runner_maps_junit_path_and_is_used(tmp_path: Path) -> None:
     # Host-side evidence is written back for the harness to parse.
     assert (evidence / "f2p_0.xml").is_file()
     assert (evidence / "f2p_0.log").is_file()
+
+
+def test_sandbox_runner_does_not_leak_host_path_into_container(tmp_path: Path) -> None:
+    ws = _make_workspace(tmp_path, fixed=True)
+    evidence = tmp_path / "evidence"
+    sandbox = FakeSandbox(_junit_xml(), evidence)
+    runner = SandboxCommandRunner(sandbox, evidence_dir=evidence)
+
+    host_env = build_eval_env(
+        {
+            "PATH": r"C:\Windows\System32;C:\Python311",
+            "HOME": r"C:\Users\someone",
+            "PYTHONIOENCODING": "utf-8",
+        }
+    )
+    evaluate_group(
+        [["python", "-m", "pytest", "-q"]],
+        None,
+        verification_dir=ws,
+        evidence_dir=evidence,
+        name="f2p",
+        env=host_env,
+        runner=runner,
+    )
+
+    passed_env = sandbox.envs[0]
+    assert passed_env is not None
+    assert "PATH" not in passed_env  # host PATH must not shadow image toolchain
+    assert "HOME" not in passed_env
+    assert passed_env.get("PYTHONIOENCODING") == "utf-8"
 
 
 def test_sandbox_runner_rejects_junit_outside_evidence(tmp_path: Path) -> None:

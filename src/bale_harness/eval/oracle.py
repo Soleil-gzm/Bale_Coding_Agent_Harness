@@ -255,13 +255,23 @@ class SandboxCommandRunner:
         timeout_s: float,
     ) -> tuple[int, str, bool, int]:
         mapped = [self._rewrite_junit_arg(arg) for arg in argv]
+        # Never inject host system-path variables into the container: the host
+        # PATH may be Windows-style (C:\...) on a developer machine or lack
+        # `python` on a CI runner, and overriding PATH/HOME makes the image's
+        # own toolchain (python, pytest) unreachable. Keep only the variables
+        # that affect encoding; the image supplies PATH, HOME and temp dirs.
+        container_env = {
+            key: value
+            for key, value in env.items()
+            if key in {"PYTHONDONTWRITEBYTECODE", "PYTEST_ADDOPTS", "PYTHONIOENCODING"}
+        }
         try:
             result = self._run_async(
                 self._sandbox.run(  # type: ignore[attr-defined]
                     mapped,
                     cwd=str(cwd),
                     timeout_s=timeout_s,
-                    extra_env=env,
+                    extra_env=container_env,
                 )
             )
         except Exception as error:  # sandbox violations become oracle errors
