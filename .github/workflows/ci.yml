@@ -30,10 +30,11 @@ jobs:
           password: ${{ secrets.GITHUB_TOKEN }}
       - name: Build and push eval image
         id: publish
-        env:
-          IMAGE: ghcr.io/${{ github.repository }}-eval
         run: |
           set -euo pipefail
+          # GHCR only accepts lowercase repository names; GITHUB_REPOSITORY
+          # keeps the casing of the repo (e.g. Bale_Coding_Agent_Harness).
+          IMAGE="ghcr.io/$(printf '%s' "${GITHUB_REPOSITORY}" | tr '[:upper:]' '[:lower:]')-eval"
           docker build -f docker/eval.Dockerfile \
             --tag "${IMAGE}:sha-${GITHUB_SHA::12}" .
           docker push "${IMAGE}:sha-${GITHUB_SHA::12}"
