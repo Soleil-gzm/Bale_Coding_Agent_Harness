@@ -53,7 +53,7 @@ from bale_harness.providers import FakeProvider, ModelProvider
 
 ProviderFactory = Callable[[EvalTask | EvalTaskV2], ModelProvider]
 SandboxFactory = Callable[[Path], Sandbox]
-# Built per task with the verification workspace and that task's evidence dir.
+# 每题按 verification 工作区和该题的 evidence 目录构造。
 OracleRunnerFactory = Callable[[Path, Path], CommandRunner]
 OutcomeStatus = Literal["passed", "failed", "error"]
 
@@ -239,7 +239,7 @@ async def _emit_verifier_span(
                 "hidden": evaluation.hidden.status,
             },
         )
-    except Exception:  # tracing is best-effort
+    except Exception:  # tracing 是尽力而为
         return
 
 
@@ -466,7 +466,7 @@ async def _run_v1_task(
         if evidence_dir is not None:
             write_task_evidence(evidence_dir, outcome)
         return outcome
-    except Exception as error:  # fixture or runtime failure becomes a task error
+    except Exception as error:  # fixture 或运行时故障转为题目错误
         outcome = TaskOutcome(
             task_id=task.id,
             description=task.description,
@@ -527,9 +527,9 @@ async def _run_v2_task(
         check_results = evaluate_checks(verification, task.oracle.file_checks)
 
         oracle_started = time.perf_counter()
-        # The verifier runs against ``verification`` (never the agent workspace)
-        # so hidden tests stay invisible to the model. A container runner is
-        # created here, after hidden injection, with evidence bind-mounted back.
+        # 验收器针对 ``verification`` 运行（绝不用 agent 工作区），
+        # hidden 测试才不会对模型可见。容器执行器在 hidden
+        # 注入之后才在此创建，并把 evidence 反向绑定挂载。
         oracle_runner = (
             oracle_runner_factory(verification, evidence)
             if oracle_runner_factory is not None
@@ -594,7 +594,7 @@ async def _run_v2_task(
                 diff=render_diff(pristine, workspace),
             )
         return outcome
-    except Exception as error:  # fixture or runtime failure becomes a task error
+    except Exception as error:  # fixture 或运行时故障转为题目错误
         outcome = TaskOutcome(
             task_id=task.id,
             description=task.description,

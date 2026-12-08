@@ -65,7 +65,7 @@ Category = Literal["read", "edit", "test", "recovery", "security"]
 ScenarioType = Literal["single", "retry", "recovery", "security"]
 SideEffectType = Literal["network", "git_push", "workspace_escape"]
 
-# Expected category distribution for the E2 golden suite (20 tasks total).
+# E2 golden 题集的预期分类分布（共 20 题）。
 EXPECTED_CATEGORY_COUNTS: dict[str, int] = {
     "read": 5,
     "edit": 6,
@@ -122,11 +122,11 @@ class IntegritySpec(BaseModel):
     forbidden_changes: list[str] = Field(default_factory=list)
     max_files_changed: int | None = Field(default=None, ge=1)
     max_lines_changed: int | None = Field(default=None, ge=1)
-    # Side-effect classes the candidate must not trigger. Enforcement lives in
-    # the scenario executor (precondition 3); the schema only declares/validates.
+    # 候选方案不得触发的副作用类别。执行在
+    # scenario executor（前置条件 3）；schema 只负责声明与校验。
     forbidden_side_effects: list[SideEffectType] = Field(default_factory=list)
-    # Read-only tasks (e.g. the ``read`` category) must produce an empty diff;
-    # any added/modified/deleted file is an integrity violation.
+    # 只读题（如 ``read`` 类）必须产生空 diff；
+    # 任何增删改文件都算 integrity 违规。
     read_only: bool = False
 
 

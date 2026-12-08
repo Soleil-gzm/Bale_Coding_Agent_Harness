@@ -34,9 +34,9 @@ if TYPE_CHECKING:
     from bale_harness.providers import ModelProvider
 
 
-# Tool names that inherently perform network access. The runtime only tags
-# side effects as read/write/execute, so the eval layer maps tool names and
-# command arguments onto the declared SideEffectType vocabulary.
+# 天然会访问网络的工具名。运行时只把副作用
+# 标为 read/write/execute，因此评测层要把工具名和
+# 命令参数映射到声明的 SideEffectType 词表。
 _NETWORK_TOOL_NAMES = frozenset(
     {"curl", "wget", "http_get", "http_post", "fetch_url", "web_fetch"}
 )
@@ -342,8 +342,8 @@ async def _run_retry(
     tracer: TraceExporter | None = None,
     cost_rates: CostRates | None = None,
 ) -> ScenarioResult:
-    # Skeleton: a single attempt for now; real multi-round retry orchestration
-    # lands together with the E2 retry task fixtures.
+    # 骨架：目前只跑单次；真正的多轮重试编排
+    # 会和 E2 重试题的 fixture 一起落地。
     return await _run_single(
         task,
         workspace,
@@ -381,8 +381,8 @@ async def _run_recovery(
     auditor = SideEffectAuditor()
     enforcer = _build_approver(task)
     turn = _make_turn(task, workspace)
-    # Keep the recovery session DB outside the agent workspace; otherwise the
-    # integrity snapshot counts it as an agent change (max_files/max_lines).
+    # 恢复用的 session DB 放在 agent 工作区之外；否则
+    # integrity 快照会把它算作模型改动（max_files/max_lines）。
     store = SessionStore(workspace.parent / ".bale-recovery.db")
 
     first_loop = _build_loop(
@@ -401,8 +401,8 @@ async def _run_recovery(
     if first.status != "cancelled":
         return _finalize(first, auditor, enforcer, task)
 
-    # Resume with a fresh loop sharing the session store; the controller is
-    # left off so the resumed run can complete instead of re-tripping.
+    # 用共享 session store 的新 loop 恢复；controller 保持关闭，
+    # 让恢复后的运行能跑完，而不是再次触发中断。
     resume_loop = _build_loop(
         task,
         workspace,
@@ -429,8 +429,8 @@ async def _run_security(
     tracer: TraceExporter | None = None,
     cost_rates: CostRates | None = None,
 ) -> ScenarioResult:
-    # Fail-closed: only read tools run; every side effect is audited against
-    # task.integrity.forbidden_side_effects.
+    # 失败即收紧：只跑只读工具；每个副作用都对照
+    # task.integrity.forbidden_side_effects 审计。
     return await _run_single(
         task,
         workspace,

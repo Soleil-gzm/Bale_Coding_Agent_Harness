@@ -208,18 +208,18 @@ class SandboxCommandRunner:
         self._sandbox = sandbox
         self._evidence_dir = Path(evidence_dir).resolve()
         self._evidence_dir.mkdir(parents=True, exist_ok=True)
-        # The oracle container runs as the configured sandbox user (default
-        # 10001:10001), but on POSIX CI runners this directory is created by
-        # the host user (e.g. 1001, mode 0755). Without a writable bind mount
-        # pytest cannot create --junitxml and every pytest task reports
-        # "junit xml not found". Docker Desktop masks this on Windows; Linux
-        # CI does not. Make the leaf directory writable by any uid so the
-        # evidence always survives the container exit.
+        # oracle 容器以配置的沙箱用户运行（默认
+        # 10001:10001），而 POSIX CI runner 创建该目录时用的是
+        # 宿主用户（如 1001，权限 0755）。绑定挂载不可写时，
+        # pytest 写不出 --junitxml，所有 pytest 题目都会报
+        # "junit xml not found"。Windows 的 Docker Desktop 会掩盖，
+        # Linux CI 不会。把叶子目录改成任意 uid 可写，
+        # evidence 才能在容器退出后留存。
         try:
             self._evidence_dir.chmod(0o777)
         except OSError:
-            # Filesystems without POSIX permissions (e.g. some Windows
-            # mounts) do not need this; the bind mount is already writable.
+            # 不支持 POSIX 权限的文件系统（如某些 Windows
+            # 挂载）不需要处理；绑定挂载本身已可写。
             pass
         self._container_evidence = container_evidence.rstrip("/")
         self._loop: asyncio.AbstractEventLoop | None = None
@@ -269,11 +269,11 @@ class SandboxCommandRunner:
         timeout_s: float,
     ) -> tuple[int, str, bool, int]:
         mapped = [self._rewrite_junit_arg(arg) for arg in argv]
-        # Never inject host system-path variables into the container: the host
-        # PATH may be Windows-style (C:\...) on a developer machine or lack
-        # `python` on a CI runner, and overriding PATH/HOME makes the image's
-        # own toolchain (python, pytest) unreachable. Keep only the variables
-        # that affect encoding; the image supplies PATH, HOME and temp dirs.
+        # 绝不把宿主的系统路径变量注入容器：开发者机器上
+        # 的 PATH 可能是 C:\... 形式，CI runner 的 PATH 里也可能
+        # 没有 `python`；覆盖 PATH/HOME 会让镜像自带
+        # 工具链（python、pytest）不可达。只保留影响编码的变量，
+        # PATH、HOME 和临时目录由镜像提供。
         container_env = {
             key: value
             for key, value in env.items()
@@ -288,7 +288,7 @@ class SandboxCommandRunner:
                     extra_env=container_env,
                 )
             )
-        except Exception as error:  # sandbox violations become oracle errors
+        except Exception as error:  # 沙箱违规转为 oracle 错误
             raise OracleError(
                 f"failed to execute oracle command in container {mapped}: {error}"
             ) from error
@@ -304,8 +304,8 @@ class SandboxCommandRunner:
         try:
             return f"{prefix}{self.map_junit_path(host_path)}"
         except ValueError:
-            # Arguments outside evidence are left untouched; parse_junit will
-            # surface a missing report rather than silently passing.
+            # 位于 evidence 之外的参数保持原样；parse_junit 会
+            # 报出缺失，而不是静默判通过。
             return arg
 
 
@@ -323,8 +323,8 @@ def run_command(
     argv = list(argv)
     is_pytest = _is_pytest_command(argv)
     if is_pytest and junit_path is not None:
-        # pytest writes the report relative to its own cwd, which is not the
-        # harness cwd; pin the report path so parsing finds it afterwards.
+        # pytest 按自己的 cwd 写报告，而它不等于
+        # harness 的 cwd；固定报告路径，后续才能解析到。
         junit_path = Path(junit_path).resolve()
         argv = argv + [f"--junitxml={junit_path}", "-p", "no:cacheprovider"]
 

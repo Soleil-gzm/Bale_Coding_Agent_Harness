@@ -142,9 +142,9 @@ class EvalManifest(BaseModel):
                 f"{self.sandbox.cpus}:{self.sandbox.pids_limit}:{self.sandbox.user}:"
                 f"{self.sandbox.image_digest or ''}"
             ),
-            # A baseline judged on the host must never be silently compared
-            # with one judged inside a container: that changes the verdict
-            # definition even when model and dataset are identical.
+            # 宿主判定的 baseline 绝不能被静默地拿来
+            # 与容器内判定的结果比较：即便模型和题集相同，
+            # 判定口径也已经变了。
             "oracle_execution": self.oracle_execution,
             "oracle": (
                 f"{self.oracle.image_digest or ''}:"
@@ -366,8 +366,8 @@ def build_manifest(
     resolved_network = settings.sandbox_network if network is None else network
     git_fingerprint = _git_fingerprint(base_dir)
     if hermetic is None:
-        # Both halves must be sealed: task commands AND the verifier. A host
-        # oracle leaves the verdict dependent on the runner's Python/pytest.
+        # 两半都要封闭：题目命令和验收器。宿主 oracle
+        # 会让结论取决于 runner 的 Python/pytest 版本。
         hermetic = (
             backend == "docker"
             and resolved_network is False

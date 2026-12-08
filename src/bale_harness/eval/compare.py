@@ -22,7 +22,7 @@ TREATMENTS: frozenset[str] = frozenset(
     {"harness", "model", "prompt", "tooling", "sandbox", "dataset"}
 )
 
-# Fingerprint fields that are allowed to differ for each treatment.
+# 允许各实验组不同的指纹字段。
 _TREATMENT_FIELDS: dict[str, frozenset[str]] = {
     "harness": frozenset({"tools", "sandbox"}),
     "model": frozenset({"model"}),
