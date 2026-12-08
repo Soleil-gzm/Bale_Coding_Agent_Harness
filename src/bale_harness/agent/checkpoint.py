@@ -145,8 +145,8 @@ class ShadowGit:
         return code, stdout, stderr
 
     async def _init_repository(self) -> None:
-        # ``git init <path>`` would create ``<path>/.git``; setting GIT_DIR
-        # initializes the repository directly at the requested directory.
+        # ``git init <path>`` 会生成 ``<path>/.git``；设置 GIT_DIR
+        # 可让仓库直接初始化在目标目录。
         process = await self._spawn(
             [*GIT_CONFIG, "init", "--quiet"], {"GIT_DIR": str(self.git_dir)}
         )
@@ -157,8 +157,8 @@ class ShadowGit:
     async def _write_excludes(self) -> None:
         info_dir = self.git_dir / "info"
         info_dir.mkdir(parents=True, exist_ok=True)
-        # Never let the shadow tooling ingest either the user's .git or our own
-        # metadata directory, regardless of the workspace's .gitignore.
+        # 绝不让影子仓库纳入用户的 .git 或我们自己的
+        # 元数据目录，无论工作区的 .gitignore 怎么写。
         (info_dir / "exclude").write_bytes(b".git\n.bale/\n")
 
     async def _commit(self, message: str) -> str:
@@ -270,5 +270,5 @@ class ShadowGit:
             try:
                 _rmtree(self._git_dir)
             except OSError:
-                pass  # best effort: leftover temp dirs must not fail the run
+                pass  # 尽力而为：残留的临时目录不应导致运行失败
         self._initialized = False

@@ -27,8 +27,8 @@ from bale_harness.agent.security import WorkspaceError, WorkspaceGuard
 
 MAX_OUTPUT_CHARS = 30_000
 
-# Only these host variables are forwarded. Everything else (API keys, tokens,
-# proxy credentials) is dropped so child processes cannot read secrets.
+# 只有这些宿主变量会被透传。其余（API key、令牌、
+# 代理凭据）一律丢弃，子进程因此读不到机密。
 ENV_WHITELIST = frozenset(
     {
         "PATH",
@@ -50,7 +50,7 @@ ENV_WHITELIST = frozenset(
     }
 )
 
-# Blocked executables. This is a denial layer, not a sandbox.
+# 被禁止的可执行文件。这只是拦截层，不是沙箱。
 DEFAULT_DENY_COMMANDS = frozenset(
     {
         "rm",
@@ -227,8 +227,8 @@ class LocalSandbox:
                 process.communicate(), timeout=timeout_s
             )
         except asyncio.CancelledError:
-            # Cancelled runs (time budget, HTTP disconnect) must not leave
-            # build/test subprocesses mutating the workspace after the turn.
+            # 已取消的运行（预算耗尽、HTTP 断连）不能留下
+            # 仍在本轮之后改动工作区的构建/测试子进程。
             _kill_process_tree(process)
             try:
                 await asyncio.wait_for(process.wait(), timeout=5)
@@ -290,10 +290,10 @@ def parse_repo_digest(stdout: str) -> str | None:
         candidate = line.strip()
         if "@sha256:" in candidate:
             name = candidate.split("@", 1)[0]
-            # Locally built images also get a name@sha256 entry for their own
-            # tag, but without a registry domain that digest was never pushed
-            # and cannot be pulled from another machine. Requiring a domain
-            # keeps those local-only entries out of the pullable reference.
+            # 本地构建的镜像也会带一条 name@sha256 记录，
+            # 但没有 registry 域名说明该 digest 从未推送，
+            # 别的机器也拉不到。要求必须有域名，
+            # 可把仅本地的条目排除在可拉取引用之外。
             first = name.split("/", 1)[0]
             if "/" in name and ("." in first or ":" in first or first == "localhost"):
                 return candidate
@@ -335,8 +335,8 @@ class DockerSandbox:
         self._pids_limit = pids_limit
         self._user = user
         self._docker_bin = docker_bin
-        # Extra host:container pairs mounted read-write. Used by the oracle
-        # verifier to stream JUnit XML back without exposing hidden tests.
+        # 额外以读写方式挂载的「宿主:容器」目录对。oracle
+        # 验收器用它回传 JUnit XML，同时不暴露 hidden 测试。
         self._writable_mounts = tuple(writable_mounts)
         self._image_digest: str | None = None
         self._image_ref: str | None = None
@@ -362,7 +362,7 @@ class DockerSandbox:
     @property
     def image_ref(self) -> str | None:
         """Fully qualified pull reference, or ``None`` for local-only images."""
-        _ = self.image_digest  # force one-time resolution
+        _ = self.image_digest  # 强制只解析一次
         return self._image_ref
 
     def _inspect(self, template: str) -> str | None:

@@ -173,7 +173,7 @@ class ToolRegistry:
                 error_code="timeout",
                 latency_ms=_elapsed_ms(start),
             )
-        except Exception as error:  # normalize every tool failure
+        except Exception as error:  # 归一化所有工具失败
             return ToolResult(
                 call_id=call.call_id,
                 name=call.name,
@@ -199,7 +199,7 @@ class ToolRegistry:
             return False
         try:
             return bool(await self._approver.approve(call, spec))
-        except Exception:  # fail safe: an approval error means "deny"
+        except Exception:  # 失败即保守：审批出错等同于「拒绝」
             return False
 
     async def _approved_with_span(self, call: ToolCall, spec: ToolSpec) -> bool:

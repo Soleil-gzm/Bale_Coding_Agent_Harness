@@ -178,7 +178,7 @@ class McpTool(BaseTool):
         start = time.perf_counter()
         try:
             result = await self._session.call_tool(self._remote_name, arguments)
-        except Exception as error_value:  # protocol failures become tool errors
+        except Exception as error_value:  # 协议失败转为工具错误
             return error(
                 self.spec.name,
                 f"MCP call failed: {error_value}",
@@ -219,7 +219,7 @@ async def _list_tools(session: ClientSession) -> list[McpToolDefinition]:
 
 
 def _stdio_parameters(config: McpServerConfig) -> StdioServerParameters:
-    assert config.command is not None  # guaranteed by config validation
+    assert config.command is not None  # 由配置校验保证
     return StdioServerParameters(
         command=config.command,
         args=list(config.args),
@@ -234,10 +234,10 @@ async def _open_session(config: McpServerConfig) -> AsyncIterator[ClientSession]
     if config.transport == "stdio":
         streams = stdio_client(_stdio_parameters(config))
     elif config.transport == "http":
-        assert config.url is not None  # guaranteed by config validation
+        assert config.url is not None  # 由配置校验保证
         streams = streamablehttp_client(config.url, headers=config.headers)
     else:
-        assert config.url is not None  # guaranteed by config validation
+        assert config.url is not None  # 由配置校验保证
         streams = sse_client(config.url, headers=config.headers)
     async with streams as opened:
         read_stream, write_stream = opened[0], opened[1]

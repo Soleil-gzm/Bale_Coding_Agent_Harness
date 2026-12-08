@@ -325,7 +325,7 @@ class RunTestsTool(BaseTool):
                 argv,
                 span_sink=self._span_sink,
                 timeout_s=timeout_s,
-                # Keep the workspace clean: no __pycache__ from test imports.
+                # 保持工作区干净：测试导入不产生 __pycache__。
                 extra_env={"PYTHONDONTWRITEBYTECODE": "1"},
             )
         except SandboxViolation as exc:

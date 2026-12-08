@@ -160,7 +160,7 @@ class TraceSpanSink:
                 parent_id=parent,
                 data=data,
             )
-        except Exception:  # trace failures never change the run outcome
+        except Exception:  # trace 失败不影响运行结论
             return
 
 
@@ -251,11 +251,11 @@ class JsonlTraceExporter:
                     data=dict(data or {}),
                 )
                 line = record.model_dump_json() + "\n"
-            except Exception:  # unrepresentable event must not break the turn
+            except Exception:  # 无法序列化的事件不能中断本轮
                 return
             try:
                 await asyncio.to_thread(self._append, line)
-            except Exception:  # trace I/O is best-effort
+            except Exception:  # trace 读写是尽力而为
                 return
 
     def _append(self, line: str) -> None:
@@ -370,7 +370,7 @@ def read_trace(path: str | Path) -> list[TraceEvent]:
             continue
         try:
             events.append(TraceEvent.model_validate_json(line))
-        except Exception:  # partial or corrupt lines are ignored
+        except Exception:  # 残缺或损坏的行直接忽略
             continue
     return events
 

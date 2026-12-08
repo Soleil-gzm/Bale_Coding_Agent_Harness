@@ -164,8 +164,8 @@ class AgentLoop:
         try:
             await self._start_trace(turn, resumed=resume)
             if turn.cost_budget is not None and self._cost_rates is None:
-                # Fail closed: a budget that cannot be measured must not be
-                # silently ignored, otherwise spend is unbounded.
+                # 失败即收紧：无法度量的预算不能被
+                # 静默忽略，否则开销将不受限制。
                 return await self._failed(
                     turn,
                     "cost budget requires cost rates",
@@ -409,10 +409,10 @@ class AgentLoop:
                         resumed,
                     )
                 tool_calls += len(calls)
-                # When an interrupt hook is wired, a side-effect hook may have
-                # signalled cancellation mid-batch. Exit before persisting so the
-                # interrupted call stays pending (result-unknown). Without a hook
-                # the original iteration-boundary cancellation is preserved.
+                # 若挂了中断钩子，副作用钩子可能已在批次中途
+                # 发出取消信号。要在持久化之前退出，让
+                # 被中断的调用保持待定（结果未知）。未挂钩子时
+                # 保留原先在迭代边界检查取消的行为。
                 if (
                     self._interrupt_hook is not None
                     and cancelled is not None
@@ -463,9 +463,9 @@ class AgentLoop:
                     )
 
                 if self._time_exhausted(turn):
-                    # Tools and approvals ran inside the budget window; a
-                    # successful ``finish`` must not turn an over-budget run
-                    # into a completed one.
+                    # 工具与审批都发生在预算窗口内；
+                    # 一次成功的 ``finish`` 不能把超预算的运行
+                    # 变成已完成状态。
                     return await self._failed(
                         turn,
                         "time budget exceeded",
@@ -549,7 +549,7 @@ class AgentLoop:
                 usage=total_usage,
             )
             raise
-        except Exception as error:  # normalize provider/runtime/session failures
+        except Exception as error:  # 归一化 provider / 运行时 / 会话的失败
             return await self._failed(
                 turn,
                 str(error),
@@ -582,8 +582,8 @@ class AgentLoop:
             raise SessionError("workspace does not match the stored session")
 
         await self._session.mark_running(record.turn_id)
-        # Only the target turn's messages: a later completed turn must never
-        # leak its answer into this resume and complete the wrong turn.
+        # 只加载目标 Turn 的消息：后续已完成的 Turn 绝不能
+        # 把答案泄漏进这次恢复，导致错误的 Turn 被完成。
         history = await self._session.load_messages(
             record.session_id, turn_id=record.turn_id
         )
@@ -907,8 +907,8 @@ class AgentLoop:
                 self._provider.complete(prompt, specs), timeout=remaining
             )
         except TimeoutError as exc:
-            # A transport timeout raised by the provider is a different event
-            # from our deadline firing; only retag the latter as a budget stop.
+            # provider 抛出的传输超时与
+            # 自身截止时间触发是两类事件；只有后者改标为预算终止。
             if time.perf_counter() >= deadline:
                 raise _BudgetTimeout from exc
             raise

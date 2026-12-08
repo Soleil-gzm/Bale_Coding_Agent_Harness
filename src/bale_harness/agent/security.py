@@ -16,8 +16,8 @@ class WorkspaceGuard:
     """Resolves paths against a fixed workspace root and rejects escapes."""
 
     def __init__(self, workspace: Path) -> None:
-        # Canonicalize once; symlinks in the workspace root itself are resolved
-        # so containment checks compare against a stable absolute base.
+        # 只做一次规范化；工作区根目录自身的符号链接会被解析，
+        # 让越界检查基于稳定的绝对基址比较。
         self._root = Path(workspace).resolve()
 
     @property

@@ -155,7 +155,7 @@ class EditFileTool(BaseTool):
         if not resolved.is_file():
             return error("edit_file", f"not a file: {rel}", "not_a_file", start)
 
-        # Read and write raw bytes so CRLF files keep their line endings.
+        # 按原始字节读写，保留 CRLF 文件的换行符。
         try:
             original = resolved.read_bytes().decode("utf-8")
         except UnicodeDecodeError:
@@ -381,7 +381,7 @@ class ApplyPatchTool(BaseTool):
         if not resolved.is_file():
             return error("apply_patch", f"not a file: {rel}", "not_a_file", start)
 
-        # Read and write raw bytes so CRLF files keep their line endings.
+        # 按原始字节读写，保留 CRLF 文件的换行符。
         try:
             original = resolved.read_bytes().decode("utf-8")
         except UnicodeDecodeError:

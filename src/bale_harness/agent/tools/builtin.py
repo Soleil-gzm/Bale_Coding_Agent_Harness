@@ -58,9 +58,9 @@ class ReadFileTool(BaseTool):
         if not resolved.is_file():
             return error("read_file", f"not a file: {rel}", "not_a_file", start)
 
-        # Read a bounded prefix instead of materializing the whole file: a
-        # multi-GB log inside the workspace must not OOM the run (or the HTTP
-        # process serving every run).
+        # 只读取有上限的前缀，不把整个文件读进内存：
+        # 工作区里几 GB 的日志不能把运行（以及承载所有
+        # 运行的 HTTP 进程）撑爆内存。
         with resolved.open("rb") as handle:
             data = handle.read(MAX_READ_BYTES + 1)
         truncated = len(data) > MAX_READ_BYTES
@@ -207,9 +207,9 @@ class SearchFilesTool(BaseTool):
             if not candidate.is_file():
                 continue
             try:
-                # Resolve first, then compare against the workspace root: a
-                # relative_to(root) check would validate the link path instead
-                # of its target when ``path`` points at a subdirectory.
+                # 先解析，再和工作区根目录比较：若 ``path`` 指向子目录，
+                # 直接 relative_to(root) 校验的会是链接路径本身，
+                # 而不是它实际指向的目标。
                 candidate.resolve().relative_to(self._guard.root)
             except (OSError, RuntimeError, ValueError):
                 continue
