@@ -1,16 +1,16 @@
-# Evaluation image: the ONLY environment allowed to judge task outcomes.
+# 评测镜像：唯一允许判定题目结果的环境。
 #
-# This is deliberately separate from the deployment Dockerfile. The deployment
-# image runs the harness service; this image contains a pinned Python/pytest
-# toolchain used by BOTH the agent's run_tests tool and the oracle verifier.
-# Using one image for both removes "agent self-test passed but oracle failed"
-# environment drift.
+# 它刻意与部署用的 Dockerfile 分开：部署镜像跑 harness 服务，
+# 本镜像只装固定版本的 Python/pytest 工具链，
+# 同时供 agent 的 run_tests 工具和 oracle 验收器使用。
+# 两侧共用同一镜像，可消除「模型自测通过、oracle 却失败」
+# 这类环境漂移。
 #
-# The base tag is overridable so CI can inject a registry digest:
+# 基础镜像 tag 可覆盖，便于 CI 注入 registry digest：
 #   docker build -f docker/eval.Dockerfile \
 #     --build-arg BASE_IMAGE=python@sha256:<digest> -t bale-eval:ci .
-# A digest-pinned base makes the image byte-reproducible; record the resulting
-# repo digest in eval-image.ref and reference it as name@sha256:... at run time.
+# 按 digest 固定基础镜像可做到字节级可复现；把生成的
+# repo digest 记入 eval-image.ref，运行时以 name@sha256:... 引用。
 
 ARG BASE_IMAGE=python:3.11-slim
 FROM ${BASE_IMAGE}
@@ -43,8 +43,8 @@ RUN python -m pip install --index-url "${PIP_INDEX_URL}" \
         --require-hashes -r /tmp/eval-requirements.txt \
     && rm -f /tmp/eval-requirements.txt
 
-# Evidence is written through a dedicated bind mount at /bale-evidence.
-# The harness maps host evidence paths to this prefix before exec.
+# evidence 通过 /bale-evidence 上的专用绑定挂载写出。
+# harness 在执行前把宿主 evidence 路径映射到该前缀。
 ENV BALE_EVAL_EVIDENCE=/bale-evidence
 
 USER bale

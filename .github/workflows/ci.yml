@@ -6,9 +6,9 @@ on:
 
 jobs:
   eval-image:
-    # Publish the verifier image so every machine can pull the exact digest.
-    # Fork PRs have no registry write token; they are handled by the
-    # structural-regression job's local-image fallback.
+    # 发布验收镜像，让每台机器都能拉到同一个 digest。
+    # fork PR 没有 registry 写权限，由 structural-regression
+    # job 的本地镜像回退分支处理。
     if: github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
     permissions:
@@ -35,17 +35,17 @@ jobs:
           REPO: ${{ github.repository }}
         run: |
           set -euo pipefail
-          # GHCR package names must be lowercase; GitHub account names may
-          # contain uppercase (e.g. Soleil-gzm) and underscores are not safe
-          # in package names. Normalize the whole reference and print it so
-          # the exact tag is visible in the log.
+          # GHCR 包名必须小写；GitHub 账号名可能带大写，
+          # 且包名中下划线不安全。把整个引用规范化，
+          # 并打印出来，
+          # 让日志里能看到确切的 tag。
           OWNER_LOWER=$(printf '%s' "${OWNER}" | tr '[:upper:]' '[:lower:]')
           REPO_LOWER=$(printf '%s' "${REPO#*/}" | tr '[:upper:]' '[:lower:]' | tr '_' '-')
           IMAGE="ghcr.io/${OWNER_LOWER}/${REPO_LOWER}-eval"
           TAG="${IMAGE}:sha-${GITHUB_SHA::12}"
           echo "eval image: ${TAG}"
-          # buildx attaches provenance/SBOM attestations by default; GHCR can
-          # reject that manifest with a bare "denied". Build a plain manifest.
+          # buildx 默认附带 provenance/SBOM 证明清单，GHCR 可能
+          # 以一句 "denied" 拒绝它。这里构建普通清单。
           published=false
           if docker build -f docker/eval.Dockerfile \
               --provenance=false --sbom=false \
@@ -55,16 +55,16 @@ jobs:
             if [ -n "$REF" ]; then
               published=true
               echo "image_ref=${REF}" >> "$GITHUB_OUTPUT"
-              # Keep the worktree clean: the manifest's hermetic check
-              # requires git dirty=false. Write the ref outside the checkout.
+              # 保持工作区干净：manifest 的 hermetic 检查
+              # 要求 git dirty=false。把引用写到检出目录之外。
               printf '%s\n' "$REF" > "${RUNNER_TEMP}/eval-image.ref"
             fi
           fi
           echo "published=${published}" >> "$GITHUB_OUTPUT"
           if [ "$published" != "true" ]; then
-            # Registry publishing is infrastructure, not the behaviour under
-            # test. Degrade to a local image so structural regression still
-            # runs; it then expects hermetic=false.
+            # 发布镜像属于基础设施，不是本次要验证的行为。
+            # 降级为本地镜像，让结构回归仍能运行；
+            # 此时期望 hermetic=false。
             echo "::warning::Eval image build/push failed. Check repo Settings > Actions > General > Workflow permissions = Read and write permissions. Falling back to a local image for this run."
           fi
       - name: Upload image reference
@@ -117,8 +117,8 @@ jobs:
             echo "ref=${IMAGE_REF}" >> "$GITHUB_OUTPUT"
             echo "hermetic_expected=true" >> "$GITHUB_OUTPUT"
           else
-            # Fork PR: no registry write access. Build locally; the run is
-            # still container-isolated but its digest is not pullable.
+            # fork PR 无 registry 写权限：本地构建；运行仍是
+            # 容器隔离的，只是 digest 不可拉取。
             docker build -f docker/eval.Dockerfile -t bale-eval:local .
             echo "ref=bale-eval:local" >> "$GITHUB_OUTPUT"
             echo "hermetic_expected=false" >> "$GITHUB_OUTPUT"
@@ -172,9 +172,9 @@ jobs:
 
           def contract(report, label: str):
               if report["errors"]:
-                  # Surface the container's own pytest output; without this
-                  # "junit xml not found" hides the real failure for another
-                  # blind debugging round.
+                  # 打印容器自身的 pytest 输出；否则
+                  # "junit xml not found" 会掩盖真实原因，
+                  # 又要盲猜一轮。
                   logs = sorted(
                       Path(f"artifacts/structural-{label}").glob("tasks/*/0/f2p_0.log")
                   )
@@ -209,8 +209,8 @@ jobs:
           assert summary1 == summary2, (
               f"non-deterministic structural run: {summary1} vs {summary2}"
           )
-          # FakeProvider cannot repair code; a clean run still has model failures
-          # but must never produce infrastructure errors.
+          # FakeProvider 不会修代码；干净的运行仍有模型失败，
+          # 但绝不能出现基础设施错误。
           assert summary1[1] > 0, "expected model failures under fake provider"
           print(
               f"structural regression OK: {summary1[0]} passed, "
