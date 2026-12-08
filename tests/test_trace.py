@@ -157,7 +157,7 @@ def test_jsonl_exporter_rotates_when_exceeding_max_bytes(tmp_path: Path) -> None
     assert not (tmp_path / "trace.jsonl.3").exists()
     assert path.stat().st_size <= 400
     assert all(backup.stat().st_size <= 400 for backup in backups)
-    # Every retained line is a complete, parseable event.
+    # 每条保留下来的行都是完整可解析的事件。
     assert len(_read(backups[0])) > 0
     assert len(_read(path)) > 0
 

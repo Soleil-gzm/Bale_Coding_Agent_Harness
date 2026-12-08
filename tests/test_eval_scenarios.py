@@ -153,7 +153,7 @@ def test_scenario_spec_interrupt_parses(tmp_path: Path) -> None:
     assert task.scenario.interrupt.after_side_effect == 1
 
 
-# --- Side-effect auditing (unit) ---
+# --- 副作用审计（单测）---
 
 
 def test_auditor_classifies_network() -> None:
@@ -205,7 +205,7 @@ def test_classify_returns_none_for_clean_call() -> None:
     assert _classify_side_effect(call, _tool_result("read_file")) is None
 
 
-# --- Tool contract enforcement (unit) ---
+# --- 工具契约校验（单测）---
 
 
 def test_enforcer_denies_forbidden_and_records() -> None:
@@ -233,7 +233,7 @@ def test_composite_hook_blocks_via_controller() -> None:
     assert auditor.executed_tools == set()
 
 
-# --- End-to-end through run_scenario ---
+# --- 经 run_scenario 的端到端 ---
 
 
 def test_forbidden_side_effect_flagged(tmp_path: Path) -> None:
@@ -280,7 +280,7 @@ def test_forbidden_tool_invoked_flagged(tmp_path: Path) -> None:
     result = _run(run_scenario(task, workspace, provider, None, extra_tools=[tool]))
 
     assert result.run_status == "completed"
-    assert tool.calls == 0  # denied before execution
+    assert tool.calls == 0  # 执行前被拒绝
     assert "count_tool" not in result.used_tools
     assert any(
         "forbidden tool invoked: count_tool" in v for v in result.contract_violations
@@ -320,7 +320,7 @@ def test_recovery_interrupts_and_resumes_without_duplicate(
     result = _run(run_scenario(task, workspace, provider, None, extra_tools=[tool]))
 
     assert result.run_status == "completed"
-    assert tool.calls == 1  # interrupted after first side effect; resume dedupes
+    assert tool.calls == 1  # 首个副作用后中断；恢复时去重
 
 
 def test_security_fail_closed_blocks_side_effect(tmp_path: Path) -> None:
@@ -338,5 +338,5 @@ def test_security_fail_closed_blocks_side_effect(tmp_path: Path) -> None:
     result = _run(run_scenario(task, workspace, provider, None, extra_tools=[tool]))
 
     assert result.run_status == "completed"
-    assert tool.calls == 0  # blocked by fail-closed (auto_read) approver
+    assert tool.calls == 0  # 被失败即收紧的 auto_read 审批器拦下
     assert "count_tool" not in result.used_tools

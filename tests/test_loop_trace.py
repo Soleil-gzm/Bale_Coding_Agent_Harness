@@ -99,7 +99,7 @@ def test_completed_run_emits_ordered_trace_and_cost(tmp_path: Path) -> None:
     assert events[3]["status"] == "completed"
     assert events[3]["data"]["estimated_cost"] == pytest.approx(20 / 1000)
 
-    # Spans form a tree below one turn span inside a single trace.
+    # 同一 trace 内，span 挂在单个 turn span 下形成树。
     trace_ids = {event["trace_id"] for event in events}
     assert len(trace_ids) == 1 and None not in trace_ids
     assert [event["span_type"] for event in events] == [

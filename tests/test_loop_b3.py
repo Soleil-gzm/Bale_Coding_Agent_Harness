@@ -213,7 +213,7 @@ def test_resume_only_loads_the_target_turn_messages(tmp_path: Path) -> None:
     assert later.status == "completed"
     assert resumed.status == "completed"
     assert resumed.resumed is True
-    # The stale turn must answer from its own history, never turn B's answer.
+    # 旧 Turn 只能依据自身历史作答，绝不能拿 Turn B 的答案。
     assert resumed.answer == "answer A"
     assert len(resume_provider.calls) == 1
     resume_prompt = resume_provider.calls[0][0]

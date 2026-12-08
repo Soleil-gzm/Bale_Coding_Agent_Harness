@@ -296,8 +296,8 @@ def test_stream_announces_pending_approvals(tmp_path: Path) -> None:
     payload = _payload(tmp_path, run_id="run-1")
 
     async def scenario() -> str:
-        # SSE only streams incrementally over a real socket; the ASGI
-        # transport buffers the whole body until the run finishes.
+        # SSE 只有在真实 socket 上才增量推送；ASGI
+        # transport 会把响应体缓存到运行结束。
         server = uvicorn.Server(
             uvicorn.Config(app, host="127.0.0.1", port=0, log_level="error")
         )

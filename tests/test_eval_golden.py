@@ -177,13 +177,13 @@ def test_cli_golden_suite_structural_regression(monkeypatch) -> None:
     match = _SUMMARY.search(first.output)
     assert match is not None, first.output
     passed, failed, errors = (int(group) for group in match.groups())
-    # FakeProvider cannot repair code, but read/security tasks need no writes.
+    # FakeProvider 不会修代码，但 read/security 题无需写入。
     assert errors == 0
     assert passed == 8
     assert failed == 12
-    # Failed tasks make the process exit non-zero: exit code tracks the result.
+    # 有失败题时进程返回非零：退出码跟随结果。
     assert first.exit_code == 1
 
-    # The same suite must produce the same summary on a second run.
+    # 同一题集第二次运行必须给出相同的汇总。
     assert second.output.count(match.group(0)) == 1
     assert second.exit_code == first.exit_code

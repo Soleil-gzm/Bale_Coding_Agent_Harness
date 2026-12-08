@@ -137,7 +137,7 @@ def test_interrupt_before_side_effect_blocks_execution(tmp_path: Path) -> None:
     result = _run(loop.run(_turn(tmp_path), cancelled=controller.cancelled))
 
     assert result.status == "cancelled"
-    # The second side effect was blocked before execution.
+    # 第二个副作用在执行前被拦下。
     assert tool.executions == 1
     assert controller.side_effects_seen == 2
 
@@ -178,9 +178,9 @@ def test_interrupt_after_side_effect_not_persisted_then_resume_no_duplicate(
 
     assert first.status == "cancelled"
     assert stored is not None and stored.status == "cancelled"
-    # The interrupted side effect executed once but was not persisted.
+    # 被中断的副作用执行过一次，但结果未持久化。
     assert tool.executions == 1
     assert second.status == "completed"
     assert second.resumed is True
-    # Resuming must not re-execute the side effect.
+    # 恢复时不得重复执行该副作用。
     assert tool.executions == 1

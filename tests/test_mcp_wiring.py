@@ -81,7 +81,7 @@ def test_chat_keeps_mcp_session_across_turns(
     assert "first done" in result.output
     assert "second done" in result.output
     notes = list((tmp_path / "output").glob("note_*.txt"))
-    # Both turns hit the same server; the latest write proves turn two worked.
+    # 两轮都打到同一服务；最后一次写入证明第二轮生效。
     assert len(notes) == 1
     assert notes[0].read_text(encoding="utf-8") == "second"
 

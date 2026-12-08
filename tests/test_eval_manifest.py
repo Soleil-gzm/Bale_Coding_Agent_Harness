@@ -149,7 +149,7 @@ def test_manifest_hermetic_is_false_outside_git(tmp_path: Path) -> None:
     task = {"id": "t1", "fixture": "f1", "message": "do t1", "checks": []}
     (tmp_path / "tasks.json").write_text(json.dumps([task]), encoding="utf-8")
     tasks = [EvalTask.model_validate(task)]
-    # tmp_path is not a git worktree -> dirty is None -> not hermetic.
+    # tmp_path 不是 git 工作树 -> dirty 为 None -> 不算 hermetic。
     manifest = build_manifest(
         tasks, tmp_path, Settings(), sandbox_backend="docker", network=False
     )
@@ -206,9 +206,9 @@ def test_oracle_fingerprint_enters_comparability(tmp_path: Path) -> None:
     assert host.comparability_fields()["oracle_execution"] == "host"
     assert container.comparability_fields()["oracle_execution"] == "container"
     assert host.comparability_fields() != container.comparability_fields()
-    # Host judgement must never be labelled hermetic.
+    # 宿主判定绝不能标成 hermetic。
     assert host.hermetic is False
-    # Container judgement without a pullable ref is still not hermetic.
+    # 容器判定但引用不可拉取，仍不算 hermetic。
     assert container.hermetic is False
 
 
@@ -227,7 +227,7 @@ def test_hermetic_requires_container_oracle_and_pullable_ref(tmp_path: Path) -> 
         oracle_image_ref="ghcr.io/example/bale-eval@sha256:feedface",
         hermetic=None,
     )
-    # tmp_path is not a clean git tree, so dirty is None -> not hermetic.
+    # tmp_path 不是干净的 git 树，dirty 为 None -> 不算 hermetic。
     assert manifest.hermetic is False
     assert "ghcr.io/example/bale-eval@sha256:feedface" == manifest.oracle.image_ref
 

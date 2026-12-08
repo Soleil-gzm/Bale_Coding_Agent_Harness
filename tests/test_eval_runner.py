@@ -366,7 +366,7 @@ def test_metrics_regression_rate_uses_pristine_p2p_baseline() -> None:
     )
 
     metrics = compute_metrics(report)
-    # t1 baseline {a,b,c} regresses {b,c}; t2 baseline {x,y} regresses nothing.
+    # t1 基线 {a,b,c} 回退了 {b,c}；t2 基线 {x,y} 无回退。
     assert metrics.regression_rate == 2 / 5
 
 
@@ -414,11 +414,11 @@ def test_repeated_tool_calls_counts_only_repeats() -> None:
     events = [
         ev("read_file", 1),
         ev("write_file", 2),
-        ev("read_file", 3),  # repeat
-        ev("read_file", 4),  # repeat
+        ev("read_file", 3),  # 重复调用
+        ev("read_file", 4),  # 重复调用
         ev("grep", 5),
     ]
-    # read_file called 3x -> 2 repeats; the others are first calls.
+    # read_file 调用 3 次 -> 重复 2 次；其余为首次调用。
     assert repeated_tool_calls(events) == 2
 
 
@@ -437,7 +437,7 @@ def test_metrics_cost_per_success_averages_passed_costs() -> None:
         ],
     )
     metrics = compute_metrics(report)
-    # only passed outcomes count: (1.0 + 3.0) / 2 = 2.0
+    # 只统计 passed 结果：(1.0 + 3.0) / 2 = 2.0
     assert metrics.cost_per_success == 2.0
     assert "cost_per_success" not in metrics.coverage
 
@@ -466,7 +466,7 @@ def test_metrics_repeated_call_rate_from_trace() -> None:
         ],
     )
     metrics = compute_metrics(report)
-    # 2 repeats / 8 total tool calls = 0.25
+    # 重复 2 次 / 共 8 次工具调用 = 0.25
     assert metrics.repeated_call_rate == 0.25
     assert "repeated_call_rate" not in metrics.coverage
 

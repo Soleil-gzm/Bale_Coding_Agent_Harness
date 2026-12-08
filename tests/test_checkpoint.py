@@ -87,14 +87,14 @@ def test_user_git_repository_is_untouched(tmp_path: Path) -> None:
     try:
         _run(shadow.init())
 
-        # Merely creating the shadow repository must not touch the user repo.
+        # 只创建影子仓库不应触碰用户仓库。
         assert _git(tmp_path, "rev-parse", "HEAD") == head_before
         assert _git(tmp_path, "status", "--porcelain") == status_before
 
         (tmp_path / "a.txt").write_bytes(b"two\n")
         _run(shadow.snapshot("change"))
 
-        # The working tree changed, but the user's history did not.
+        # 工作区变了，但用户的提交历史没变。
         assert _git(tmp_path, "rev-parse", "HEAD") == head_before
         assert _git(tmp_path, "rev-list", "--count", "HEAD") == "1"
     finally:

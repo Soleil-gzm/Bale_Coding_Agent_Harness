@@ -96,7 +96,7 @@ def test_eval_suite_runs_with_fake_provider(tmp_path: Path, monkeypatch) -> None
 def test_eval_suite_rejects_wrong_category_counts(tmp_path: Path, monkeypatch) -> None:
     monkeypatch.setenv("BALE_PROVIDER", "fake")
     bad_counts = dict(VALID_COUNTS)
-    bad_counts["read"] = 4  # one short
+    bad_counts["read"] = 4  # 少一个
     suite_path = _write_suite(tmp_path, _suite_tasks(bad_counts))
 
     result = runner.invoke(app, ["eval", "--allow-local", "--suite", str(suite_path)])

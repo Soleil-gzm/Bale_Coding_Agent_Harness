@@ -182,7 +182,7 @@ class FakeSandbox:
         self.envs.append(dict(extra_env) if extra_env is not None else None)
         junit_arg = next(a for a in command if a.startswith("--junitxml="))
         container_path = junit_arg.split("=", 1)[1]
-        # Simulate the /bale-evidence bind mount writing back to the host dir.
+        # 模拟 /bale-evidence 绑定挂载回写宿主目录。
         relative = container_path.split("/bale-evidence/", 1)[1]
         host_path = self.evidence_dir / relative
         host_path.parent.mkdir(parents=True, exist_ok=True)
@@ -223,7 +223,7 @@ def test_sandbox_runner_maps_junit_path_and_is_used(tmp_path: Path) -> None:
     command = sandbox.calls[0][0]
     junit_arg = next(a for a in command if a.startswith("--junitxml="))
     assert "/bale-evidence/f2p_0.xml" in junit_arg
-    # Host-side evidence is written back for the harness to parse.
+    # 宿主侧回写 evidence，供 harness 解析。
     assert (evidence / "f2p_0.xml").is_file()
     assert (evidence / "f2p_0.log").is_file()
 
@@ -253,7 +253,7 @@ def test_sandbox_runner_does_not_leak_host_path_into_container(tmp_path: Path) -
 
     passed_env = sandbox.envs[0]
     assert passed_env is not None
-    assert "PATH" not in passed_env  # host PATH must not shadow image toolchain
+    assert "PATH" not in passed_env  # 宿主 PATH 不能遮蔽镜像工具链
     assert "HOME" not in passed_env
     assert passed_env.get("PYTHONIOENCODING") == "utf-8"
 
@@ -264,8 +264,8 @@ def test_sandbox_runner_makes_evidence_writable_for_container(tmp_path: Path) ->
 
     SandboxCommandRunner(FakeSandbox(_junit_xml(), evidence), evidence_dir=evidence)
 
-    # The oracle container (uid 10001) needs write access to this bind mount.
-    # Windows ignores POSIX mode bits, so only assert on POSIX filesystems.
+    # oracle 容器（uid 10001）需要对该挂载可写。
+    # Windows 忽略 POSIX 权限位，仅在 POSIX 文件系统断言。
     if os.name == "posix":
         assert evidence.stat().st_mode & 0o022
 

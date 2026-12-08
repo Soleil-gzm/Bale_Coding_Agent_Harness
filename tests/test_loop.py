@@ -51,7 +51,7 @@ def test_loop_executes_tool_then_completes(tmp_path: Path) -> None:
     assert result.answer == "the answer"
     assert result.iterations == 2
     assert result.tool_calls == 1
-    # Context grows: first call has system+user, second has two extra messages.
+    # 上下文变长：首次只有 system+user，第二次多两条消息。
     assert len(provider.calls[0][0]) == 2
     assert len(provider.calls[1][0]) == 4
 

@@ -117,7 +117,7 @@ def test_duration_p95_and_error_rate() -> None:
 
     metrics = compute_metrics(report)
 
-    # 11 samples: ceil(0.95 * 11) - 1 = 10 -> the maximum.
+    # 11 个样本：ceil(0.95 * 11) - 1 = 10，即取最大值。
     assert metrics.duration_p95_ms == 100
     assert metrics.infrastructure_error_rate == pytest.approx(1 / 11)
 

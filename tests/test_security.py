@@ -63,4 +63,4 @@ def test_resolved_path_is_always_beneath_root(tmp_path: Path) -> None:
 
     for rel in ["file.txt", "dir/nested/file.py", ".hidden", "a/./b"]:
         resolved = guard.resolve(rel)
-        resolved.relative_to(guard.root)  # raises if not contained
+        resolved.relative_to(guard.root)  # 不在边界内则抛异常

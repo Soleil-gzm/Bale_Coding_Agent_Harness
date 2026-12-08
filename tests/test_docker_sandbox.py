@@ -218,14 +218,14 @@ def test_parse_docker_inspect_extracts_digest() -> None:
 def test_parse_repo_digest_requires_fully_qualified_reference() -> None:
     ref = "ghcr.io/owner/bale-eval@sha256:abcdef"
     assert parse_repo_digest(f"{ref}\n") == ref
-    # A local image ID must never be presented as a pullable reference.
+    # 本地镜像 ID 绝不能被当作可拉取引用。
     assert parse_repo_digest("sha256:deadbeef") is None
-    # Locally built tags also carry a name@sha256 RepoDigests entry, but
-    # without a registry domain that digest was never pushed and other
-    # machines cannot pull it.
+    # 本地 tag 也带 name@sha256 形式的 RepoDigests 条目，
+    # 但没有 registry 域名说明它从未推送，别的
+    # 机器也拉不到。
     assert parse_repo_digest("bale-eval@sha256:deadbeef") is None
     assert parse_repo_digest("bale-eval:verify@sha256:deadbeef") is None
-    # Registry domains with a port are still fully qualified.
+    # 带端口的 registry 域名仍是完整限定名。
     assert (
         parse_repo_digest("myregistry:5000/team/bale@sha256:aa")
         == "myregistry:5000/team/bale@sha256:aa"
@@ -248,9 +248,9 @@ def test_docker_sandbox_image_digest_resolves_and_caches(
     monkeypatch.setattr("bale_harness.agent.sandbox.subprocess.run", fake_run)
     sandbox = DockerSandbox(tmp_path, docker_bin="docker")
     assert sandbox.image_digest == "sha256:resolved"
-    assert sandbox.image_ref is None  # local ID is not a pullable reference
+    assert sandbox.image_ref is None  # 本地 ID 不是可拉取引用
     assert sandbox.image_digest == "sha256:resolved"
-    assert len(calls) == 2  # repo digest lookup, then local ID fallback
+    assert len(calls) == 2  # 先查 repo digest，再回退本地 ID
 
 
 def test_docker_sandbox_prefers_pullable_repo_digest(
@@ -293,7 +293,7 @@ def test_build_command_mounts_extra_writable_paths(tmp_path: Path) -> None:
     command = sandbox.build_command(["python", "-c", "print(1)"], name="bale-test")
 
     assert f"{evidence.resolve()}:/bale-evidence:rw" in command
-    assert "--read-only" in command  # root filesystem stays read-only
+    assert "--read-only" in command  # 根文件系统保持只读
 
 
 def test_create_sandbox_passes_writable_mounts(tmp_path: Path) -> None:
