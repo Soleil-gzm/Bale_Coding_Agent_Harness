@@ -434,10 +434,10 @@ def eval_command(
         except ValueError as error:
             raise typer.BadParameter(str(error)) from error
 
-    # Preflight is a deterministic data-quality check (no model). It runs with
-    # the host runner so it stays fast and available without Docker. Official
-    # task validation does not need the container boundary: it uses gold patches,
-    # not model output.
+    # preflight 是不启动模型的确定性数据质量检查，
+    # 走宿主执行器以保持秒级、且无需 Docker。官方
+    # 题目校验不需要容器边界：它用的是 gold patch，
+    # 不是模型产物。
     preflight_results: list[PreflightResult] | None = None
     if not skip_preflight:
         base_dir = task_file.parent
@@ -476,7 +476,7 @@ def eval_command(
     image = sandbox_image or settings.sandbox_image
     repo_root = Path(__file__).resolve().parents[2]
     py_version, pytest_version = pinned_eval_versions(repo_root)
-    # Docker eval runs are forced off-network; local keeps the settings value.
+    # docker 模式强制禁网；local 沿用配置值。
     eval_network = False if backend == "docker" else settings.sandbox_network
     image_digest: str | None = None
     if backend == "docker":
@@ -509,9 +509,9 @@ def eval_command(
             user=settings.sandbox_user,
         )
 
-    # In docker mode the verifier gets its own fresh container per oracle
-    # command, mounted on the verification workspace (not the agent workspace).
-    # Evidence is bind-mounted read-write so JUnit XML survives container exit.
+    # docker 模式下，验收器每条 oracle 命令都新起一个容器，
+    # 挂在 verification 工作区（不是 agent 工作区）。
+    # evidence 读写绑定挂载，JUnit XML 才能在容器退出后留存。
     def oracle_runner_factory(verification: Path, evidence: Path) -> CommandRunner:
         evidence.mkdir(parents=True, exist_ok=True)
         verifier_sandbox = create_sandbox(

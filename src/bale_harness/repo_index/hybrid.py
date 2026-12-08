@@ -211,7 +211,7 @@ class HybridIndex:
         texts = [chunk.text for state in pending for chunk in state.chunks]
         try:
             produced = self._embedder.embed(texts)
-        except Exception as error:  # any backend failure degrades to BM25
+        except Exception as error:  # 任一后端故障都降级到 BM25
             self.vector_error = str(error) or "embedding backend failed"
             self._vector_model = None
             _clear_vectors(list(self._files.values()))
@@ -278,7 +278,7 @@ class HybridIndex:
         try:
             save_snapshot(self._index_path, snapshot)
         except OSError:
-            # Persistence is best-effort; an unwritable cache must not break search.
+            # 持久化是尽力而为；缓存不可写不能让检索失败。
             return
 
     def _vector_scores(self, query: str) -> list[float | None] | None:
@@ -286,7 +286,7 @@ class HybridIndex:
             return None
         try:
             query_vector = self._embedder.embed([query])[0]
-        except Exception as error:  # degrade this search and later ones to BM25
+        except Exception as error:  # 本次及后续检索降级到 BM25
             self.vector_error = str(error) or "embedding backend failed"
             self._vectors = None
             return None

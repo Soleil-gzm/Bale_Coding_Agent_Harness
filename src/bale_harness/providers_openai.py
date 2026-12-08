@@ -69,8 +69,8 @@ class OpenAICompatibleProvider:
             except urllib.error.URLError as exc:
                 last_error = exc
             except TimeoutError:
-                # Read/connect timeouts are transient; retry them and surface a
-                # provider error so callers do not mistake them for budget stops.
+                # 读取/连接超时属于瞬时故障：重试并抛 provider 错误，
+                # 避免调用方把它误当成预算终止。
                 last_error = OpenAIProviderError(
                     self._redact(f"request timed out after {self._timeout_s}s")
                 )

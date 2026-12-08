@@ -92,6 +92,6 @@ class Settings(BaseSettings):
         if api_key is not None and api_key.get_secret_value().strip():
             return self
         if is_local_endpoint(self.openai_base_url):
-            # A local Ollama server accepts any bearer token.
+            # 本地 Ollama 服务接受任意 bearer token。
             return self
         raise ValueError(OPENAI_KEY_REQUIRED)

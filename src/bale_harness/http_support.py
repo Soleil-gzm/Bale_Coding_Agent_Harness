@@ -51,8 +51,8 @@ class ApiKeyRing:
     def from_settings(cls, settings: Settings) -> "ApiKeyRing":
         entries: dict[str, Identity] = {}
         if settings.http_api_key is not None:
-            # An empty key still counts as configured so that a blank token
-            # cannot silently open the service.
+            # 空 key 也算「已配置」，避免空令牌
+            # 悄悄把服务开放出去。
             entries[settings.http_api_key.get_secret_value()] = Identity(
                 principal="default", scope="write"
             )
@@ -137,11 +137,11 @@ class AuditLog:
         payload = {"ts": datetime.now(UTC).isoformat(), "event": event, **fields}
         try:
             line = json.dumps(payload, ensure_ascii=False, default=str) + "\n"
-        except Exception:  # an unrepresentable record must not break the run
+        except Exception:  # 无法序列化的记录不能中断运行
             return
         try:
             await asyncio.to_thread(self._append, line)
-        except Exception:  # auditing is best-effort
+        except Exception:  # 审计是尽力而为
             return
 
     def _append(self, line: str) -> None:

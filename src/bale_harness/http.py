@@ -229,14 +229,14 @@ class _TeeTraceExporter:
         for exporter in self._exporters:
             try:
                 await exporter.bind(turn)
-            except Exception:  # tracing is best-effort
+            except Exception:  # tracing 是尽力而为
                 continue
 
     async def emit(self, event: str, **fields: Any) -> None:
         for exporter in self._exporters:
             try:
                 await exporter.emit(event, **fields)
-            except Exception:  # tracing is best-effort
+            except Exception:  # tracing 是尽力而为
                 continue
 
 
@@ -261,7 +261,7 @@ async def _emit_trace(
         return
     try:
         await tracer.emit(event, name=name, status=status, data=data)
-    except Exception:  # tracing is best-effort
+    except Exception:  # tracing 是尽力而为
         return
 
 
