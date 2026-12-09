@@ -116,6 +116,8 @@ class OracleGroupOutcome(BaseModel):
     missing: int = 0
     error: str | None = None
     cases: list[OracleCaseOutcome] = Field(default_factory=list)
+    exit_codes: list[int] = Field(default_factory=list)
+    suite_errors: int = 0
 
 
 class OracleOutcome(BaseModel):
@@ -257,6 +259,8 @@ def _to_oracle_outcome(evaluation: OracleEvaluation) -> OracleOutcome:
             cases=[
                 OracleCaseOutcome(node_id=c.node_id, status=c.status) for c in g.cases
             ],
+            exit_codes=list(g.exit_codes),
+            suite_errors=g.suite_errors,
         )
 
     return OracleOutcome(
@@ -703,19 +707,31 @@ def preflight_task(
             ),
         )
 
+        declared_f2p = len(task.oracle.expected_ids.get("f2p", []))
         f2p_failed = pristine_eval.f2p.status == "failed"
+        # 声明了 node-id 时，pristine 反证要求每个 F2P 都被收集且失败；
+        # 有任何一个本来就通过，题目就无效（design.md §7.5.5）。
+        f2p_data_ok = declared_f2p == 0 or (
+            pristine_eval.f2p.missing == 0
+            and pristine_eval.f2p.passed == 0
+            and pristine_eval.f2p.failed >= declared_f2p
+        )
         p2p_passed = pristine_eval.p2p.status == "passed"
         p2p_passed_cases = [
             c.node_id for c in pristine_eval.p2p.cases if c.status == "passed"
         ]
         gold_passed = gold_eval.all_passed
-        ok = f2p_failed and p2p_passed and gold_passed
+        ok = f2p_failed and f2p_data_ok and p2p_passed and gold_passed
 
         error: str | None = None
         if not ok:
             reasons = []
             if not f2p_failed:
                 reasons.append("f2p does not fail on pristine")
+            if not f2p_data_ok:
+                reasons.append(
+                    "pristine f2p node-ids are not all collected and failing"
+                )
             if not p2p_passed:
                 reasons.append("p2p does not pass on pristine")
             if not gold_passed:

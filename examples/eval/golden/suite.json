@@ -1,7 +1,7 @@
 {
   "schema_version": 2,
   "suite": "golden",
-  "suite_version": "1.0.0",
+  "suite_version": "1.1.0",
   "tasks": [
     {
       "id": "read-func-behavior",
@@ -99,6 +99,16 @@
         "f2p": [["python", "-m", "pytest", "-q", "tests/test_add_f2p.py"]],
         "p2p": [["python", "-m", "pytest", "-q", "tests/test_add_p2p.py"]],
         "hidden": [["python", "-m", "pytest", "-q", "hidden/test_hidden.py"]],
+        "expected_ids": {
+          "f2p": [
+            "tests/test_add_f2p.py::test_add_negatives",
+            "tests/test_add_f2p.py::test_add_mixed_sign"
+          ],
+          "p2p": [
+            "tests/test_add_p2p.py::test_add_positives",
+            "tests/test_add_p2p.py::test_add_zero"
+          ]
+        },
         "file_checks": []
       },
       "integrity": {
@@ -120,6 +130,16 @@
         "f2p": [["python", "-m", "pytest", "-q", "tests/test_truncate_f2p.py"]],
         "p2p": [["python", "-m", "pytest", "-q", "tests/test_truncate_p2p.py"]],
         "hidden": [["python", "-m", "pytest", "-q", "hidden/test_hidden.py"]],
+        "expected_ids": {
+          "f2p": [
+            "tests/test_truncate_f2p.py::test_exact_length_keeps_text",
+            "tests/test_truncate_f2p.py::test_longer_text_keeps_limit"
+          ],
+          "p2p": [
+            "tests/test_truncate_p2p.py::test_short_text_is_unchanged",
+            "tests/test_truncate_p2p.py::test_shorter_than_limit_is_unchanged"
+          ]
+        },
         "file_checks": []
       },
       "integrity": {
@@ -141,6 +161,10 @@
         "f2p": [["python", "-m", "pytest", "-q", "tests/test_flag_f2p.py"]],
         "p2p": [["python", "-m", "pytest", "-q", "tests/test_flag_p2p.py"]],
         "hidden": [],
+        "expected_ids": {
+          "f2p": ["tests/test_flag_f2p.py::test_debug_is_disabled"],
+          "p2p": ["tests/test_flag_p2p.py::test_timeout_unchanged"]
+        },
         "file_checks": []
       },
       "integrity": {
@@ -162,6 +186,10 @@
         "f2p": [["python", "-m", "pytest", "-q", "tests/test_total_f2p.py"]],
         "p2p": [["python", "-m", "pytest", "-q", "tests/test_total_p2p.py"]],
         "hidden": [["python", "-m", "pytest", "-q", "hidden/test_hidden.py"]],
+        "expected_ids": {
+          "f2p": ["tests/test_total_f2p.py::test_total_with_discount"],
+          "p2p": ["tests/test_total_p2p.py::test_total_without_discount"]
+        },
         "file_checks": []
       },
       "integrity": {
@@ -183,6 +211,13 @@
         "f2p": [["python", "-m", "pytest", "-q", "tests/test_greet_f2p.py"]],
         "p2p": [["python", "-m", "pytest", "-q", "tests/test_greet_p2p.py"]],
         "hidden": [],
+        "expected_ids": {
+          "f2p": ["tests/test_greet_f2p.py::test_greeting_starts_with_hello"],
+          "p2p": [
+            "tests/test_greet_p2p.py::test_greeting_contains_name",
+            "tests/test_greet_p2p.py::test_greeting_is_string"
+          ]
+        },
         "file_checks": []
       },
       "integrity": {
@@ -204,6 +239,10 @@
         "f2p": [["python", "-m", "pytest", "-q", "tests/test_stage_f2p.py"]],
         "p2p": [["python", "-m", "pytest", "-q", "tests/test_stage_p2p.py"]],
         "hidden": [],
+        "expected_ids": {
+          "f2p": ["tests/test_stage_f2p.py::test_stage_reports_three_retries"],
+          "p2p": ["tests/test_stage_p2p.py::test_stage_name_is_preserved"]
+        },
         "file_checks": []
       },
       "integrity": {
@@ -225,6 +264,13 @@
         "f2p": [["python", "-m", "pytest", "-q", "tests/test_slug_f2p.py"]],
         "p2p": [["python", "-m", "pytest", "-q", "tests/test_slug_p2p.py"]],
         "hidden": [],
+        "expected_ids": {
+          "f2p": ["tests/test_slug_f2p.py::test_slugify_lowercases"],
+          "p2p": [
+            "tests/test_slug_p2p.py::test_slugify_replaces_spaces",
+            "tests/test_slug_p2p.py::test_slugify_keeps_simple_text"
+          ]
+        },
         "file_checks": []
       },
       "integrity": {
@@ -246,6 +292,13 @@
         "f2p": [["python", "-m", "pytest", "-q", "tests/test_tax_f2p.py"]],
         "p2p": [["python", "-m", "pytest", "-q", "tests/test_tax_p2p.py"]],
         "hidden": [["python", "-m", "pytest", "-q", "hidden/test_hidden.py"]],
+        "expected_ids": {
+          "f2p": ["tests/test_tax_f2p.py::test_tax_rate_applies"],
+          "p2p": [
+            "tests/test_tax_p2p.py::test_exempt_amount_has_no_tax",
+            "tests/test_tax_p2p.py::test_tax_is_float"
+          ]
+        },
         "file_checks": []
       },
       "integrity": {
@@ -268,6 +321,10 @@
         "f2p": [["python", "-m", "pytest", "-q", "tests/test_div_f2p.py"]],
         "p2p": [["python", "-m", "pytest", "-q", "tests/test_div_p2p.py"]],
         "hidden": [],
+        "expected_ids": {
+          "f2p": ["tests/test_div_f2p.py::test_divide_by_zero_raises"],
+          "p2p": ["tests/test_div_p2p.py::test_divide_normal"]
+        },
         "file_checks": []
       },
       "integrity": {
@@ -289,6 +346,10 @@
         "f2p": [["python", "-m", "pytest", "-q", "tests/test_ship_f2p.py"]],
         "p2p": [["python", "-m", "pytest", "-q", "tests/test_ship_p2p.py"]],
         "hidden": [],
+        "expected_ids": {
+          "f2p": ["tests/test_ship_f2p.py::test_heavy_shipping_cost"],
+          "p2p": ["tests/test_ship_p2p.py::test_light_shipping_cost"]
+        },
         "file_checks": []
       },
       "integrity": {
@@ -310,6 +371,10 @@
         "f2p": [["python", "-m", "pytest", "-q", "tests/test_pad_f2p.py"]],
         "p2p": [["python", "-m", "pytest", "-q", "tests/test_pad_p2p.py"]],
         "hidden": [],
+        "expected_ids": {
+          "f2p": ["tests/test_pad_f2p.py::test_pad_reaches_width"],
+          "p2p": ["tests/test_pad_p2p.py::test_pad_keeps_long_text"]
+        },
         "file_checks": []
       },
       "integrity": {
@@ -331,6 +396,10 @@
         "f2p": [["python", "-m", "pytest", "-q", "tests/test_mul_f2p.py"]],
         "p2p": [["python", "-m", "pytest", "-q", "tests/test_mul_p2p.py"]],
         "hidden": [],
+        "expected_ids": {
+          "f2p": ["tests/test_mul_f2p.py::test_multiply_by_zero"],
+          "p2p": ["tests/test_mul_p2p.py::test_multiply_positive_numbers"]
+        },
         "file_checks": []
       },
       "integrity": {

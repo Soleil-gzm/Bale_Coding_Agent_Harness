@@ -64,6 +64,7 @@ class EvalTask(BaseModel):
 Category = Literal["read", "edit", "test", "recovery", "security"]
 ScenarioType = Literal["single", "retry", "recovery", "security"]
 SideEffectType = Literal["network", "git_push", "workspace_escape"]
+OracleGroup = Literal["f2p", "p2p", "hidden"]
 
 # E2 golden 题集的预期分类分布（共 20 题）。
 EXPECTED_CATEGORY_COUNTS: dict[str, int] = {
@@ -86,7 +87,13 @@ class BudgetSpec(BaseModel):
 
 
 class OracleSpec(BaseModel):
-    """Deterministic oracle: F2P/P2P/hidden commands plus auxiliary file checks."""
+    """Deterministic oracle: F2P/P2P/hidden commands plus auxiliary file checks.
+
+    ``expected_ids`` declares the concrete pytest node-ids each public group
+    must collect (design.md §7.5.1). It is the anti-cheat counterpart of the
+    commands: a run that collects zero cases can no longer be scored as passed.
+    Hidden node-ids are deliberately excluded from this public manifest.
+    """
 
     model_config = ConfigDict(extra="forbid")
 
@@ -94,6 +101,7 @@ class OracleSpec(BaseModel):
     p2p: list[list[str]] = Field(default_factory=list)
     hidden: list[list[str]] = Field(default_factory=list)
     file_checks: list[Check] = Field(default_factory=list)
+    expected_ids: dict[OracleGroup, list[str]] = Field(default_factory=dict)
 
     @model_validator(mode="after")
     def _validate_argv(self) -> "OracleSpec":
@@ -102,6 +110,24 @@ class OracleSpec(BaseModel):
                 if not argv or any(not isinstance(arg, str) or not arg for arg in argv):
                     raise ValueError(
                         "each oracle command must be a non-empty list of strings"
+                    )
+        if "hidden" in self.expected_ids:
+            raise ValueError(
+                "hidden node-ids must not appear in the public suite manifest"
+            )
+        for group, node_ids in self.expected_ids.items():
+            if not node_ids:
+                raise ValueError(f"oracle.expected_ids.{group} must not be empty")
+            for node_id in node_ids:
+                if (
+                    not isinstance(node_id, str)
+                    or "::" not in node_id
+                    or node_id.startswith(("/", "\\"))
+                    or "*" in node_id
+                ):
+                    raise ValueError(
+                        f"oracle.expected_ids.{group} requires concrete node-ids "
+                        f"like 'tests/test_x.py::test_a', got {node_id!r}"
                     )
         return self
 
