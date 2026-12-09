@@ -88,7 +88,7 @@ bale eval --suite examples/eval/golden/suite.json \
 
 ## 证据边界
 
-- **oracle 在宿主机执行**（`oracle_execution=host`），未移入容器；hermetic 约束覆盖 agent 工具执行与禁网，但验收命令本身运行在宿主环境。这是 `design.md` 记录的"oracle 移入沙箱"尚未落地部分。
+- **oracle 在宿主机执行**（`oracle_execution=host`），未移入容器；hermetic 约束覆盖 agent 工具执行与禁网，但验收命令本身运行在宿主环境。这是本实验时点 `design.md` 记录的"oracle 移入沙箱"尚未落地部分；该能力已于 2026-12-06 落地（见 [oracle 入容器方案](../eval-hermetic-oracle-plan.md)），本报告口径因此作废。
 - 单一模型、`repeat=1`、样本量 20，温度与网络波动未受控；`pass@k` 需 `repeat>=2`，本报告未测量。
 - 本地 Ollama 无计费信息，`cost_per_success` 为 `null`（coverage 已注明）。
 - 本地模型长任务存在请求超时抖动（见 `edit-add-negative`），可能使单次结果偏悲观。

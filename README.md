@@ -134,7 +134,7 @@ Bale Coding Agent Harness 是一个面向 Coding Agent 运行时的项目，目�
 - 注册异步 `write_file(content: str)` 工具，将内容以 UTF-8 写入 `output/note_<时间戳>.txt`。
 - 返回写入结果或错误文本，便于验证 MCP list/call 流程。
 
-默认 Fake 配置不需要模型 API、数据库服务、Docker 或 GPU；`openai` 模式可连接 DeepSeek 或本地 Ollama。Session 使用标准库 `sqlite3`，ShadowGit 快照需要本机可用的 `git`。
+默认 Fake 配置不需要模型 API、数据库服务、Docker 或 GPU；`openai` 模式可连接 DeepSeek 或本地 Ollama。注意根目录 `.env` 中的 `BALE_PROVIDER` 会覆盖默认值，离线演示请显式设置 `BALE_PROVIDER=fake`（见[离线演示](docs/demo.md)）。Session 使用标准库 `sqlite3`，ShadowGit 快照需要本机可用的 `git`。
 
 ## 功能边界
 

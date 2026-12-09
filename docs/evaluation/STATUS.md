@@ -99,9 +99,7 @@
 - `to_thread` 取消不中断线程；`WorkspaceGuard` 存在 TOCTOU 窗口。
 - HTTP 状态（审批/限流/运行历史）为进程内内存，重启丢失、多副本不共享。
 - 未配置 API Key 时默认 `Identity(scope="write")` 匿名放行，生产部署必须配置认证。
-- 架构文档 `§3.2`「HTTP 路径不接 Session」、`§6.1`「审批/状态只是数据契约」
-  与同文件 B2a/B10 的已实现描述冲突；`Knowledge Retriever` 作为 Context 自动注入
-  组件仍为规划，已实现的是配置 `BALE_KNOWLEDGE_URL` 后才注册的 `search_knowledge` 工具。
+- 架构文档 `§3.2`「HTTP 路径不接 Session」、`§6.1`「审批/状态只是数据契约」的表述已于 2026-12-09 修正为与 B2a/B10 一致；`Knowledge Retriever` 作为 Context 自动注入组件仍为规划，已实现的是配置 `BALE_KNOWLEDGE_URL` 后才注册的 `search_knowledge` 工具。
 
 ## 6. 重冻官方 baseline 的前置条件
 

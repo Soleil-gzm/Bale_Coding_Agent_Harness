@@ -12,7 +12,7 @@
 | P1 | oracle pytest 用宿主 Python/依赖，换机器或升级 pytest 判定就变 | 判定在评测容器内，版本由镜像 digest 固定 |
 | P2 | `comparability_fields()` 不含判定口径 | `oracle_execution` + oracle 指纹进入可比性，口径变化判 `incomparable` |
 | P3 | `hermetic=true` 却只封闭一半 | 仅两侧都容器化、禁网、git 干净、镜像可拉取时才为 true |
-| P4 | baseline digest 是本机 image ID，别人拉不到 | CI 推送 GHCR，产出可拉取的 `name@sha256:...` 到 `eval-image.ref` |
+| P4 | baseline digest 是本机 image ID，别人拉不到 | CI 推送 GHCR，把可拉取的 `name@sha256:...` 作为 `eval-image-ref` workflow artifact 产出（不入库） |
 | P5 | agent 自测用镜像 pytest、oracle 用宿主 pytest，环境分歧 | 两侧共用同一评测镜像 |
 
 没有解决：真实模型调用本身不确定（FakeProvider 的结构回归才可断言确定性）；模型不可信程度不改；成本/时间预算语义不变。
