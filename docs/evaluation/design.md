@@ -644,16 +644,17 @@ E1–E3 是 DR-02 的代码与数据完成条件；E4 是“后续可将 eval �
 
 > **状态（2026-12-09）**：下列勾选是 2026-11-28 的完成度记录，**不是当前状态**。
 > 复核后未按设计达成的项已改回 `[ ]`，原因见 [评测状态与已知限制](STATUS.md)：
-> `expected_ids` 未接入、`exit_code` 不参与判定、8 道 read/security 题为 fixture
-> 内既有断言、`security_violation_rate` 结构性恒为 0、retry 场景只跑单次、
-> 旧 baseline 因 oracle 入容器而作废且尚未重冻。
+> 判定真源（`expected_ids` / `exit_code`）已于 2026-12-09 按 §7.5 修复并有负例测试；
+> 仍有：8 道 read/security 题为 fixture 内既有断言、`security_violation_rate`
+> 结构性恒为 0、retry 场景只跑单次、旧 baseline 因 oracle 入容器而作废且尚未重冻。
+> 20 道题的取舍与外部方法论对照见 [题目设计决策](task-design.md)。
 
 只有同时满足以下条件，DR-02 才能从"任务数量补齐"升级为"可用于后续整改证据"：
 
 - [x] 20 个 Golden Tasks 按 5/6/3/3/3 固定，任务和报告均有 Schema 版本；
 - [x] `--suite <suite.json 路径>` 与自定义 `--tasks` 均可用；
 - [ ] 所有任务通过未修改、gold patch、hermetic 三重反证（仅声明了 `gold_patch` 的 12/20 题有 preflight）；
-- [ ] 修改类任务具有独立 F2P/P2P，恢复与安全任务具有场景化确定性断言（判定真源与安全审计仍有缺陷）；
+- [ ] 修改类任务具有独立 F2P/P2P，恢复与安全任务具有场景化确定性断言（F2P/P2P 与判定真源已修，安全场景化断言仍有缺陷）；
 - [ ] 测试作弊、P2P 回归、安全违规均为独立硬门禁（`forbidden_side_effects` 永不命中）；
 - [x] 报告保存五元组、运行配置、失败阶段、指标覆盖率和任务级证据；
 - [x] baseline 不可覆盖，candidate 能按 task/repeat 配对并拒绝不兼容比较（但冻结校验过宽、比较小样本无 `inconclusive` 门禁）；

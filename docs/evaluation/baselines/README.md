@@ -14,8 +14,10 @@
 2. **当时的 hermetic 定义较宽**：当时的 `hermetic=true` 只覆盖 agent 端隔离与禁网，
    验收命令仍在宿主机；按当前严格定义（两侧容器化 + 可拉取 registry digest + 干净 git）不成立。
 3. **环境不可复现**：`repeat=1`、单模型（本地 `qwen3:8b`）、Windows / Python 3.13.9。
-4. **判定逻辑存在已知假阳性**：F2P/P2P 的 `expected_ids` 未接入、`exit_code` 不参与判定、
-   8 道 read/security 题断言 fixture 内既有内容，详见 [STATUS.md](../STATUS.md) 第 5 节。
+4. **判定口径当时存在假阳性**：F2P/P2P 的 `expected_ids` 未接入、`exit_code` 不参与判定、
+   8 道 read/security 题断言 fixture 内既有内容。判定真源部分已于 2026-12-09 修复
+   （见 [STATUS.md §5.1](../STATUS.md)），但**历史报告仍是在旧判定下产生的**，
+   且 8 道送分题至今未重写，因此不能按当前代码重算后与它比较。
 
 ## 当前替代物
 

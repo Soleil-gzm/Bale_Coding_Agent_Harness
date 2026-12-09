@@ -119,7 +119,7 @@ bale eval --suite examples/eval/golden/suite.json \
 ```bash
 ruff check src tests
 ruff format --check src tests
-pytest -q                      # 607 passed / 7 skipped（614 collected）
+pytest -q                      # 626 passed / 7 skipped（633 collected）
 python -m compileall examples
 ```
 

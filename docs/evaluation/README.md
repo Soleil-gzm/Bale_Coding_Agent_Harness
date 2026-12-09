@@ -2,7 +2,7 @@
 
 本目录记录 Bale 的固定任务评测方式与结果记录规范。它是一个**确定性回归 harness**：用固定 fixture、固定消息和文件级断言检查 Agent 是否真的完成了修改，而不是模型排行榜。
 
-> **状态（2026-12-09）**：机制层（DR-02 E1–E3）已落地，但**效果证据层（E4）未闭环**。oracle 判定已移入评测容器，因此 `oracle_execution=host` 的历史 baseline 作废；当前仓库**没有重新冻结的官方 baseline，也不提供可复现的能力分数**。历史实验记录（12/20、15/20、`verdict=improved`）见 [baseline 记录](20261128-golden-v1-baseline.md) 与 [candidate 记录](20261128-golden-v1-candidate-harness.md)，其结论在当前代码下不可复现、不可比。权威口径见 [评测状态与已知限制](STATUS.md)，已入库证据见 [2026-12-09 结构回归](evidence/2026-12-09-structural-docker/README.md)。目标设计与验收基线见 [Eval 重设计方案](design.md)。
+> **状态（2026-12-09）**：机制层（DR-02 E1–E3）已落地，但**效果证据层（E4）未闭环**。oracle 判定已移入评测容器，因此 `oracle_execution=host` 的历史 baseline 作废；当前仓库**没有重新冻结的官方 baseline，也不提供可复现的能力分数**。历史实验记录（12/20、15/20、`verdict=improved`）见 [baseline 记录](20261128-golden-v1-baseline.md) 与 [candidate 记录](20261128-golden-v1-candidate-harness.md)，其结论在当前代码下不可复现、不可比。权威口径见 [评测状态与已知限制](STATUS.md)，已入库证据见 [2026-12-09 结构回归](evidence/2026-12-09-structural-docker/README.md)。目标设计与验收基线见 [Eval 重设计方案](design.md)。判定真源（`expected_ids` / `exit_code`）已于 2026-12-09 修复（见 [STATUS.md §5.1](STATUS.md)）；20 道题的取舍见 [题目设计决策](task-design.md)。
 
 ## 它做什么 / 不做什么
 
@@ -83,7 +83,7 @@ passed 8/20 (failed 12, errors 0)
 
 退出码：全部通过为 `0`；存在 failed 或 error 为 `1`；任务文件无法加载或缺少 `--allow-local` 时为参数错误（退出码 2）。`--tasks` 也可以指向包含 `tasks.json` 的目录。
 
-> FakeProvider 只回放脚本化文本、不修改文件，因此写入类任务必然失败；**这是预期行为，不是流水线故障**，判断健康与否看 `errors` 与 `infrastructure_error_rate`。另外 8 道 read/security 题的 `file_checks` 断言的是 fixture 里本来就存在的字符串，`answer` 不参与判定，所以这 8 分**不能当作能力分数**。详见 [STATUS.md](STATUS.md)。要观察真实模型行为，先按 [快速启动 §3](../quickstart.md#3-配置-settings) 配置 DeepSeek/Ollama/OpenAI；相关结果只作实验记录、未冻结。
+> FakeProvider 只回放脚本化文本、不修改文件，因此写入类任务必然失败；**这是预期行为，不是流水线故障**，判断健康与否看 `errors` 与 `infrastructure_error_rate`。另外 8 道 read/security 题的 `file_checks` 断言的是 fixture 里本来就存在的字符串，`answer` 不参与判定，所以这 8 分**不能当作能力分数**。详见 [STATUS.md](STATUS.md) 与 [题目设计决策](task-design.md)。要观察真实模型行为，先按 [快速启动 §3](../quickstart.md#3-配置-settings) 配置 DeepSeek/Ollama/OpenAI；相关结果只作实验记录、未冻结。
 
 ## 任务格式
 
@@ -132,6 +132,40 @@ passed 8/20 (failed 12, errors 0)
 
 注意：`file_contains` 是字面子串匹配，不做语法解析；`file_not_contains` 适合防止回归，但可能被注释或字符串绕过。需要验证行为时，优先检查更精确的文本或增加 fixture 内测试。
 
+### Golden suite（schema v2）的 F2P/P2P 判定
+
+`examples/eval/golden/suite.json` 是 `schema_version: 2` 的套件
+（`suite_version: 1.1.0`），12 道写入类任务用 pytest 验收而不是 `file_checks`：
+
+```json
+"oracle": {
+  "f2p": [["python", "-m", "pytest", "-q", "tests/test_add_f2p.py"]],
+  "p2p": [["python", "-m", "pytest", "-q", "tests/test_add_p2p.py"]],
+  "hidden": [["python", "-m", "pytest", "-q", "hidden/test_hidden.py"]],
+  "expected_ids": {
+    "f2p": ["tests/test_add_f2p.py::test_add_negatives"],
+    "p2p": ["tests/test_add_p2p.py::test_add_positives"]
+  },
+  "file_checks": []
+}
+```
+
+判定真源是 JUnit 的 `testcase` 节点，退出码只作交叉校验（design.md §7.5.4）：
+
+| 情况 | 结果 |
+|---|---|
+| 声明的 node-id 未被收集 | `error`（`missing`） |
+| 收集到 0 个用例 / 全 `skipped` / `testsuite errors>0` / 无 JUnit | `error`，绝不 resolved |
+| `exit_code != 0` 但 JUnit 全 passed | `error` |
+| `exit_code == 0` 但 JUnit 有 `failure` | `failed` |
+| 有 `failure` 节点 | `failed` |
+| 全部被收集且 passed | `passed` |
+
+`expected_ids` 必须是具体 node-id（含 `::`，不接受目录或通配符），并与 `file=` /
+`classname=` 两种 JUnit 方言规范化后比较，避免换 pytest 版本就误报 `missing`。
+hidden 的 node-id **不写进公开 manifest**，由通用收集校验兜底。报告里的
+`oracle.<group>.exit_codes` 与 `suite_errors` 可用于复核「判分确实亲自跑过」。
+
 ## 报告字段
 
 | 字段 | 含义 |
@@ -177,9 +211,9 @@ passed 8/20 (failed 12, errors 0)
 - Provider、`BALE_OPENAI_BASE_URL`、模型名与是否本地。
 - 任务文件路径与 fixture 版本（提交哈希）、评测镜像及其 digest 是否可拉取。
 - 完整命令、`passed/failed/errors`、退出码。
-- 已知限制：`--sandbox local` 无容器隔离（非 hermetic）、单模型样本小、`file_contains` 是字面匹配、read/security 题不校验 `answer`、`expected_ids` 与 `exit_code` 尚未作为判定真源（见 [STATUS.md](STATUS.md)）。
+- 已知限制：`--sandbox local` 无容器隔离（非 hermetic）、单模型样本小、`file_contains` 是字面匹配、read/security 题不校验 `answer`（见 [STATUS.md](STATUS.md)）。判定真源（`expected_ids` / `exit_code`）已修复。
 
-不要把单次运行写成「模型 X 在 Bale 上通过率 Y%」这类结论；样本量、温度与网络波动都未受控，且当前判定逻辑存在已知假阳性。
+不要把单次运行写成「模型 X 在 Bale 上通过率 Y%」这类结论；样本量、温度与网络波动都未受控，且 8 道 read/security 题目前不做有效判定（见 [STATUS.md](STATUS.md) 与 [题目设计决策](task-design.md)）。
 
 ## 结果记录模板
 
