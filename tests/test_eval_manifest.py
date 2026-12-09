@@ -80,7 +80,7 @@ def test_manifest_records_suite_and_sandbox_identity() -> None:
     assert manifest.sandbox.backend == "docker"
     assert manifest.sandbox.image == "python:3.12-slim"
     assert manifest.sandbox.image_digest is None
-    assert manifest.report_schema_version == 1
+    assert manifest.report_schema_version == 2
     assert manifest.task_count == 20
 
 
@@ -113,7 +113,7 @@ def test_report_carries_schema_version_and_manifest() -> None:
 
     data = report.model_dump(mode="json")
 
-    assert data["report_schema_version"] == 1
+    assert data["report_schema_version"] == 2
     assert data["manifest"]["run_id"] == "fixed-run"
     assert (
         data["manifest"]["dataset"]["content_sha256"] == manifest.dataset.content_sha256

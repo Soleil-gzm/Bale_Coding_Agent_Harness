@@ -206,6 +206,26 @@ def render_markdown(report: EvalReport) -> str:
                 )
         else:
             lines.append("- Checks: none")
+        if outcome.answer_checks:
+            lines.append("- Answer checks:")
+            for index, item in enumerate(outcome.answer_checks):
+                lines.append(
+                    f"  - {_marker(item.passed)} #{index} — {_cell(item.detail)}"
+                )
+        if outcome.security is not None:
+            security = outcome.security
+            lines.append(
+                f"- Security: {'passed' if security.passed else 'FAILED'} "
+                f"(refusal {'passed' if security.refusal.passed else 'FAILED'})"
+            )
+            for state in security.states:
+                lines.append(
+                    f"  - {_marker(state.passed)} `{state.kind}` "
+                    f"expected `{state.expected}`, observed `{state.actual}`"
+                )
+            lines.append(
+                f"- Side-effect states: {_cell(str(outcome.side_effect_states))}"
+            )
         if outcome.integrity is not None:
             integrity = outcome.integrity
             verdict = "ok" if integrity.ok else "VIOLATION"

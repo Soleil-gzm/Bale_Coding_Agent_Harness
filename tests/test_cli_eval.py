@@ -221,7 +221,7 @@ def test_eval_json_includes_manifest(tmp_path: Path, monkeypatch) -> None:
 
     assert result.exit_code == 0, result.output
     data = json.loads(json_path.read_text(encoding="utf-8"))
-    assert data["report_schema_version"] == 1
+    assert data["report_schema_version"] == 2
     assert data["manifest"]["dataset"]["suite"] == "golden"
     assert data["manifest"]["task_count"] == 20
     assert len(data["manifest"]["dataset"]["content_sha256"]) == 64

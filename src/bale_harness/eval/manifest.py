@@ -25,7 +25,7 @@ from bale_harness.agent.tools.builtin import build_default_tools
 from bale_harness.eval.task import EvalTask, EvalTaskV2, fixture_directory
 from bale_harness.settings import Settings
 
-REPORT_SCHEMA_VERSION = 1
+REPORT_SCHEMA_VERSION = 2
 
 _IGNORED_PARTS = frozenset({"__pycache__", ".pytest_cache", ".git"})
 

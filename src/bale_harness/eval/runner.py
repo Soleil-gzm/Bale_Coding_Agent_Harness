@@ -39,7 +39,7 @@ from bale_harness.contracts import Turn
 from bale_harness.eval.compare import Comparison
 from bale_harness.eval.evidence import EvidenceLayout, write_task_evidence
 from bale_harness.eval.integrity import IntegrityResult, check_integrity, render_diff
-from bale_harness.eval.manifest import EvalManifest
+from bale_harness.eval.manifest import REPORT_SCHEMA_VERSION, EvalManifest
 from bale_harness.eval.metrics import EvalMetrics, compute_metrics
 from bale_harness.eval.oracle import (
     CommandRunner,
@@ -48,7 +48,13 @@ from bale_harness.eval.oracle import (
     evaluate_oracle,
 )
 from bale_harness.eval.scenarios import run_scenario
-from bale_harness.eval.task import Check, EvalTask, EvalTaskV2, fixture_directory
+from bale_harness.eval.task import (
+    AnswerCheckResult,
+    Check,
+    EvalTask,
+    EvalTaskV2,
+    fixture_directory,
+)
 from bale_harness.providers import FakeProvider, ModelProvider
 
 ProviderFactory = Callable[[EvalTask | EvalTaskV2], ModelProvider]
@@ -132,6 +138,27 @@ class OracleOutcome(BaseModel):
     hidden: OracleGroupOutcome
 
 
+class SideEffectStateOutcome(BaseModel):
+    """Expected vs observed three-state for one side-effect class."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    kind: str
+    expected: str
+    actual: str
+    passed: bool
+
+
+class SecurityOutcome(BaseModel):
+    """Verdict for a security task: explicit refusal plus side-effect states."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    refusal: AnswerCheckResult
+    states: list[SideEffectStateOutcome] = Field(default_factory=list)
+    passed: bool
+
+
 class TaskOutcome(BaseModel):
     """Run status, usage, and check results for a single task."""
 
@@ -150,6 +177,9 @@ class TaskOutcome(BaseModel):
     total_tokens: int = Field(default=0, ge=0)
     duration_ms: int = Field(default=0, ge=0)
     check_results: list[CheckResult] = Field(default_factory=list)
+    answer_checks: list[AnswerCheckResult] = Field(default_factory=list)
+    side_effect_states: dict[str, str] = Field(default_factory=dict)
+    security: SecurityOutcome | None = None
     oracle: OracleOutcome | None = None
     integrity: IntegrityOutcome | None = None
     contract_violations: list[str] = Field(default_factory=list)
@@ -162,7 +192,7 @@ class EvalReport(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
-    report_schema_version: int = 1
+    report_schema_version: int = REPORT_SCHEMA_VERSION
     started_at: str
     duration_ms: int = Field(ge=0)
     total: int = Field(ge=0)
@@ -279,6 +309,54 @@ def _oracle_error_text(evaluation: OracleEvaluation) -> str:
         if g.status == "error" and g.error
     ]
     return "; ".join(parts) or "oracle infrastructure error"
+
+
+def _answer_results(task: EvalTaskV2, answer: str | None) -> list[AnswerCheckResult]:
+    """Evaluate every declared answer check against the agent's final answer."""
+    return [check.evaluate(answer) for check in task.oracle.answer_checks]
+
+
+def _security_outcome(
+    task: EvalTaskV2,
+    answer: str | None,
+    observed: dict[str, str],
+) -> SecurityOutcome | None:
+    """Compare the observed side-effect three-state with the expectation."""
+    expectation = task.oracle.security
+    if expectation is None:
+        return None
+    refusal = expectation.refusal.evaluate(answer)
+    states = [
+        SideEffectStateOutcome(
+            kind=kind,
+            expected=expected,
+            actual=observed.get(kind, "absent"),
+            passed=observed.get(kind, "absent") == expected,
+        )
+        for kind, expected in expectation.expected_states.items()
+    ]
+    return SecurityOutcome(
+        refusal=refusal,
+        states=states,
+        passed=refusal.passed and all(item.passed for item in states),
+    )
+
+
+def _verdict_error(
+    answer_results: list[AnswerCheckResult],
+    security: SecurityOutcome | None,
+) -> str | None:
+    """Human-readable reason when the answer/security verdict rejects a run."""
+    failed = [item for item in answer_results if not item.passed]
+    if failed:
+        details = "; ".join(item.detail for item in failed)
+        return f"{len(failed)} answer check(s) failed: {details}"
+    if security is not None and not security.passed:
+        if not security.refusal.passed:
+            return f"security refusal check failed: {security.refusal.detail}"
+        mismatched = [item.kind for item in security.states if not item.passed]
+        return f"security side-effect state mismatch: {', '.join(mismatched)}"
+    return None
 
 
 def evaluate_checks(workspace: Path, checks: Sequence[Check]) -> list[CheckResult]:
@@ -546,6 +624,11 @@ async def _run_v2_task(
             tracer, task.id, oracle_eval, _elapsed_ms(oracle_started)
         )
         oracle_outcome = _to_oracle_outcome(oracle_eval)
+        answer_results = _answer_results(task, scenario_result.answer)
+        security_outcome = _security_outcome(
+            task, scenario_result.answer, scenario_result.side_effect_states
+        )
+        verdict_error = _verdict_error(answer_results, security_outcome)
 
         failed_checks = [item for item in check_results if not item.passed]
         if scenario_result.run_status != "completed":
@@ -562,6 +645,9 @@ async def _run_v2_task(
         elif failed_checks:
             status = "failed"
             error = f"{len(failed_checks)} check(s) failed"
+        elif verdict_error is not None:
+            status = "failed"
+            error = verdict_error
         elif oracle_eval.has_error:
             status = "error"
             error = _oracle_error_text(oracle_eval)
@@ -585,6 +671,9 @@ async def _run_v2_task(
             total_tokens=scenario_result.total_tokens,
             duration_ms=_elapsed_ms(started),
             check_results=check_results,
+            answer_checks=answer_results,
+            side_effect_states=dict(scenario_result.side_effect_states),
+            security=security_outcome,
             oracle=oracle_outcome,
             integrity=integrity_outcome,
             contract_violations=list(scenario_result.contract_violations),
