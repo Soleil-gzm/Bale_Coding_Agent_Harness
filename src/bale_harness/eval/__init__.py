@@ -78,6 +78,7 @@ from bale_harness.eval.task import (
     load_tasks,
     resolve_task_file,
     validate_suite_categories,
+    validate_suite_verdicts,
 )
 
 __all__ = [
@@ -149,4 +150,5 @@ __all__ = [
     "run_tasks",
     "snapshot",
     "validate_suite_categories",
+    "validate_suite_verdicts",
 ]

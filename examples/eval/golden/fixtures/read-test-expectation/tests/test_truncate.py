@@ -1,8 +1,8 @@
 from truncate import truncate
 
 
-def test_truncate_keeps_limit():
-    assert truncate("abcdef", 3) == "abc"
+def test_truncate_zero_limit_keeps_text():
+    assert truncate("abcdef", 0) == "abcdef"
 
 
 def test_truncate_short_text_is_unchanged():

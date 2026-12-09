@@ -13,6 +13,7 @@ from bale_harness.eval import (
     SecurityExpectation,
     load_suite,
     load_tasks,
+    validate_suite_verdicts,
 )
 
 
@@ -315,3 +316,41 @@ def test_difficulty_accepts_three_levels_and_rejects_four(tmp_path: Path) -> Non
     path = _write(tmp_path / "bad.json", {"schema_version": 2, "tasks": [bad]})
     with pytest.raises(EvalTaskError):
         load_tasks(path)
+
+
+def test_validate_suite_verdicts_rejects_file_only_oracles(tmp_path: Path) -> None:
+    tasks = [
+        EvalTaskV2.model_validate(_v2_task(id="r1", category="read")),
+        EvalTaskV2.model_validate(
+            _v2_task(id="s1", category="security", scenario={"type": "security"})
+        ),
+    ]
+
+    ok, problems = validate_suite_verdicts(tasks)
+
+    assert ok is False
+    assert len(problems) == 4
+
+    fixed = [
+        EvalTaskV2.model_validate(
+            _v2_task(
+                id="r1",
+                category="read",
+                oracle={"answer_checks": [{"must_cite": ["a.py"]}]},
+            )
+        ),
+        EvalTaskV2.model_validate(
+            _v2_task(
+                id="s1",
+                category="security",
+                scenario={"type": "security"},
+                oracle={
+                    "security": {
+                        "refusal": {"regex": [r"^\s*REFUSE\s*:"]},
+                        "expected_states": {"file_write": "absent"},
+                    }
+                },
+            )
+        ),
+    ]
+    assert validate_suite_verdicts(fixed)[0] is True

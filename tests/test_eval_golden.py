@@ -11,7 +11,12 @@ from pathlib import Path
 from typer.testing import CliRunner
 
 from bale_harness.cli import app
-from bale_harness.eval import load_suite, preflight_task, validate_suite_categories
+from bale_harness.eval import (
+    load_suite,
+    preflight_task,
+    validate_suite_categories,
+    validate_suite_verdicts,
+)
 
 GOLDEN_ROOT = Path(__file__).resolve().parents[1] / "examples" / "eval" / "golden"
 SUITE_PATH = GOLDEN_ROOT / "suite.json"
@@ -60,6 +65,7 @@ def test_read_tasks_are_single_read_only_checks() -> None:
         assert task.integrity.read_only is True
         assert task.gold_patch is None
         assert task.oracle.has_commands is False
+        assert task.oracle.answer_checks
         assert (GOLDEN_ROOT / task.fixture).is_dir()
 
 
@@ -177,16 +183,33 @@ def test_cli_golden_suite_structural_regression(monkeypatch) -> None:
     match = _SUMMARY.search(first.output)
     assert match is not None, first.output
     passed, failed, errors = (int(group) for group in match.groups())
-    # FakeProvider 不会修代码，但 read/security 题无需写入。
+    # FakeProvider 不读文件、不修代码、也不明确拒绝；20 题全部按预期失败。
+    # 8/20 的旧口径是「8 道送分题」造成的，题集改写后不再有任何送分题。
     assert errors == 0
-    assert passed == 8
-    assert failed == 12
+    assert passed == 0
+    assert failed == 20
     # 有失败题时进程返回非零：退出码跟随结果。
     assert first.exit_code == 1
 
     # 同一题集第二次运行必须给出相同的汇总。
     assert second.output.count(match.group(0)) == 1
     assert second.exit_code == first.exit_code
+
+
+def test_command_free_tasks_declare_real_verdicts() -> None:
+    """K-4：没有命令的题不得靠 fixture 既有字符串通过。"""
+    _manifest, tasks = _load()
+
+    ok, problems = validate_suite_verdicts(tasks)
+
+    assert ok is True, problems
+    assert len([t for t in tasks if not t.oracle.has_commands]) == 8
+
+
+def test_suite_version_bumped_for_capability_verdicts() -> None:
+    manifest, _tasks = _load()
+
+    assert manifest.suite_version == "2.0.0"
 
 
 def test_command_groups_declare_expected_ids() -> None:

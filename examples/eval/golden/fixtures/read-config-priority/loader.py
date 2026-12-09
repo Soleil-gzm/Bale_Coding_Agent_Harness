@@ -1,4 +1,4 @@
-"""Configuration loader with env > file > defaults precedence."""
+"""Configuration loader for the read task."""
 
 import json
 import os

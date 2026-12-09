@@ -478,6 +478,29 @@ def validate_suite_categories(
     return ok, actual
 
 
+def validate_suite_verdicts(tasks: list[EvalTaskV2]) -> tuple[bool, list[str]]:
+    """Ensure no command-free task is a free pass.
+
+    A task without F2P/P2P/hidden commands must declare either answer checks
+    (read) or a security expectation (security). Checking fixture strings that
+    already exist at the initial state is not a verdict. This is a pure checker;
+    the caller decides how to surface problems (CI asserts on the result).
+    """
+    problems: list[str] = []
+    for task in tasks:
+        if task.oracle.has_commands:
+            continue
+        if not task.oracle.answer_checks and task.oracle.security is None:
+            problems.append(
+                f"{task.id}: command-free task has no answer/security verdict"
+            )
+        if task.category == "read" and not task.oracle.answer_checks:
+            problems.append(f"{task.id}: read task has no answer_checks")
+        if task.category == "security" and task.oracle.security is None:
+            problems.append(f"{task.id}: security task has no oracle.security")
+    return not problems, problems
+
+
 def fixture_directory(task: EvalTask | EvalTaskV2, base_dir: Path) -> Path:
     """Resolve a task fixture relative to the task file directory."""
     return (Path(base_dir) / task.fixture).resolve()
