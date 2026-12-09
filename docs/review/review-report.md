@@ -1,7 +1,7 @@
 # Bale Coding Agent Harness — 代码审查与一致性校验报告
 
 > **状态（2026-12-09）：历史审查记录，部分结论已过时。**
-> 本报告写于 2026-11-28，当时测试数为 578 passed；当前为 613 collected / 0 failed。
+> 本报告写于 2026-11-28，当时测试数为 578 passed；当前为 607 passed / 7 skipped（614 collected，含演示脚本冒烟测试）。
 > 报告中的「MVP 已完成 / E4 已闭环」按当时的 `oracle_execution=host` 口径成立；
 > 判定移入容器后，历史 baseline 与 `improved` 结论已作废，评测效果证据层未闭环。
 > 当前权威口径见 [评测状态与已知限制](../evaluation/STATUS.md)。

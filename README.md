@@ -13,7 +13,7 @@ Bale Coding Agent Harness 是一个面向 Coding Agent 运行时的项目，目�
 | ReAct 循环、ToolRegistry 治理（参数校验/审批/幂等/超时/错误归一）、内置工具集 | 某个模型在 Bale 上的通过率或排名 |
 | CLI/HTTP 双入口、SSE、Session 恢复、ShadowGit 快照与 `bale undo` | `12/20 → 15/20 improved` 这类改进结论（历史口径已作废） |
 | Local/Docker 双沙箱、容器内 oracle 判定、MCP 适配 | 跨机器逐字节复现（除非使用 CI 产出的可拉取 digest） |
-| 613 个测试、CI 的 lint/test/结构回归三 job、JSONL Trace 与运行报告 | 评测结论可外推到真实 Runtime（评测装配与 CLI/HTTP 不一致） |
+| 614 个测试（含演示脚本冒烟测试）、CI 的 lint/test/结构回归三 job、JSONL Trace 与运行报告 | 评测结论可外推到真实 Runtime（评测装配与 CLI/HTTP 不一致） |
 | F2P/P2P、integrity、五元组指纹、不可比即拒绝等**评测机制** | 抗注入能力（`security_violation_rate` 结构性恒为 0） |
 
 **当前唯一可核验的评测产物**是一份如实标注 `hermetic=false` 的[结构回归证据](docs/evaluation/evidence/2026-12-09-structural-docker/README.md)：`8/20`、`errors=0`、`infrastructure_error_rate=0`，它证明流水线契约未坏，**不是能力分数**。仓库里没有重新冻结的官方 baseline，也没有可拉取的 `eval-image.ref`（该引用由 CI 以 artifact 形式产出，本地镜像 digest 不可被他人拉取）。
