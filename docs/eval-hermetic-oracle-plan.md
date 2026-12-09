@@ -43,22 +43,25 @@
 ## 3. 复现命令
 
 ```bash
-# 1) 构建并推送（CI 自动完成；本地需有 GHCR 权限）
-docker build -f docker/eval.Dockerfile \
-  --build-arg BASE_IMAGE=python@sha256:<digest> \
-  -t ghcr.io/<owner>/<repo>-eval:sha-<commit> .
-docker push ghcr.io/<owner>/<repo>-eval:sha-<commit>
-REF=$(docker image inspect ghcr.io/<owner>/<repo>-eval:sha-<commit> \
-  --format '{{index .RepoDigests 0}}')
-printf '%s\n' "$REF" > eval-image.ref
-
-# 2) 用 digest 跑评测
+# 路径 A：CI 产出的可拉取 digest（仓库不附带 eval-image.ref）
+# 从 Actions 的 eval-image-ref artifact 下载到 eval-image.ref 后：
 docker pull "$(cat eval-image.ref)"
 bale eval --suite examples/eval/golden/suite.json \
   --sandbox docker --sandbox-image "$(cat eval-image.ref)" \
   --artifacts-dir artifacts/hermetic-run \
   --json reports/hermetic-run.json
+
+# 路径 B：本地复现（无需 registry，hermetic 会是 false）
+docker build -f docker/eval.Dockerfile -t bale-eval:local .
+bale eval --suite examples/eval/golden/suite.json \
+  --provider fake --sandbox docker --sandbox-image bale-eval:local \
+  --artifacts-dir artifacts/structural \
+  --json reports/structural.json
 ```
+
+CI 侧构建与推送的完整命令（`BASE_IMAGE` digest 固定、GHCR 名称小写化）见 `.github/workflows/ci.yml`。
+`eval-image.ref` 是 **workflow artifact，不是仓库文件**：本地镜像的 `sha256:...` 是 Docker 给本地 tag 生成的 image ID，别的机器 `docker pull` 不到，因此不写死一个假 digest。
+路径 B 的已核验产物（8/20、`errors=0`、`oracle_execution=container`、`hermetic=false`）见 [结构回归证据](evaluation/evidence/2026-12-09-structural-docker/README.md)。
 
 报告里应看到：
 
@@ -89,7 +92,7 @@ Docker daemon 现已可用，完整方案在本机做了真实端到端验证，
 | 全量 `pytest -q` | **606 passed / 7 skipped**（另 1 例 `checkpoint clean` 因环境批量删除安全钩子在整跑时误伤，单独跑通过） |
 | docker 结构回归（FakeProvider + `--sandbox docker --sandbox-image bale-eval:verify`） | `oracle_execution=container`；8 道 read/security 题通过，12 道写入题因 FakeProvider 不修代码记为 `failed`（预期），`errors=0`、`infrastructure_error_rate=0`、`test_cheating_rate=0`、`security_violation_rate=0`；本地镜像 digest 不可拉取，按设计 `hermetic=false` |
 
-本机实测报告：`reports/hermetic-verify.json`、`artifacts/hermetic-verify/`（均被 gitignore）。
+本机实测报告：`reports/hermetic-verify.json`、`artifacts/hermetic-verify/`（本地草稿，被 gitignore，其中首轮含 12 个基础设施错误，属已修复的权限问题）。**随仓库提交的可核验产物**是 [2026-12-09 结构回归证据](evaluation/evidence/2026-12-09-structural-docker/README.md)：`errors=0`、`infrastructure_error_rate=0`、`oracle_execution=container`、`hermetic=false`。
 
 ### 2026-12-07 CI 实测补充
 
@@ -104,6 +107,6 @@ CI（Linux runner）暴露了两个本机 Windows/Docker Desktop 掩盖的问题
 
 1. **本地镜像的伪 repo digest（已修复）**：本机 `docker image inspect {{index .RepoDigests 0}}` 对本地构建镜像也返回 `bale-eval@sha256:<id>`，但那是 Docker 给本地 tag 生成的伪 digest，并未推送到任何 registry，别的机器 `docker pull` 不到。早期 `parse_repo_digest()` 把它当成可拉取 ref，导致本地（及 CI fork 回退分支）得到偏宽的 `hermetic=true`，还让 CI 的 structural-regression 回退断言（期望 false）失败。现已修复：`parse_repo_digest()` 只接受 name 带 registry 域名的 digest（如 `ghcr.io/...`、`myregistry:5000/...`），本地 tag 伪 digest 一律忽略、回退到本地 image ID 且 `image_ref=None`。**真正的可复现判定依赖 CI 推送 GHCR 后的真 digest。**
 2. **基础镜像默认仍是 tag**：`docker/eval.Dockerfile` 的 `BASE_IMAGE=python:3.11-slim` 可被 `--build-arg` 覆盖为 digest；本机网络拿不到 Docker Hub 的权威 digest，因此没有编造一个哈希写死。CI 可在 buildx 步骤解析后注入。
-3. **旧 baseline 作废**：`golden-v1.json` 的 `hermetic=true` + `oracle_execution=host` 与新口径不可比，需要重跑并重新冻结。
+3. **旧 baseline 作废，且尚未重冻**：`golden-v1.json` 的 `hermetic=true` + `oracle_execution=host` 与新口径不可比；当前仓库没有可冻结的官方 baseline，也没有可复现的能力分数。判定逻辑仍存在已知假阳性（见 [评测状态与已知限制](evaluation/STATUS.md)），重冻前需先修复。
 4. **每题多起一次容器**，评测耗时增加；evidence 回传依赖 bind mount 权限，CI Linux 上非 root 用户需要对挂载目录可写。
 5. **Fork PR 无 GHCR 写权限**：CI 回退到本地构建镜像，`hermetic` 为 false（没有可拉取 ref），结构回归仍跑但断言改为 container execution + 非 hermetic。

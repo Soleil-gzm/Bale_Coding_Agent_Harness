@@ -253,7 +253,9 @@ BALE_RETRIEVAL_TOP_K=2 bale run ...           # 减少片段
 - `no tasks in ...`：任务文件为空或目录下没有 `tasks.json`。
 - `fixture not found: ...`：`fixture` 路径相对于任务文件所在目录解析，检查目录名。
 - FakeProvider 只会返回脚本化文本，无法真正修改文件，因此固定任务通常失败；评测真实能力需要配置真实 Provider。
-- `docker executable not found; install Docker or use --sandbox local`：要求 `--sandbox docker` 但宿主机没有 `docker`。安装并确认 `docker version` 可用，或改用 `--sandbox local`。
+- `local sandbox is not hermetic; pass --allow-local to opt in`：默认后端是 `local`，不带 `--allow-local` 会以退出码 2 拒绝运行。本地调试加该参数；需要容器隔离时改用 `--sandbox docker --sandbox-image <含 pytest 的镜像>`。
+- `docker executable not found; install Docker or use --sandbox local`：要求 `--sandbox docker` 但宿主机没有 `docker`。安装并确认 `docker version` 可用，或改用 `--sandbox local --allow-local`。
+- 默认 `python:3.11-slim` 镜像不含 pytest，Docker 模式下 oracle 会失败；用 `docker build -f docker/eval.Dockerfile -t bale-eval:local .` 构建评测镜像并传 `--sandbox-image bale-eval:local`。
 - Docker 模式下容器以非 root 用户访问挂载的工作区；Linux 上若任务无法写文件，检查 `BALE_SANDBOX_USER` 与挂载目录权限。
 - 退出码 1 表示有任务未通过，不等于 harness 崩溃；报告中的 `error` 才是执行异常。
 

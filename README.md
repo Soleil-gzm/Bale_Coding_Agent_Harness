@@ -75,13 +75,14 @@ Bale Coding Agent Harness 是一个面向 Coding Agent 运行时的项目，目�
 - 评测默认自动批准写与执行（fixture 视为可信）；`--output` 写 Markdown，`--json` 写 JSON，存在失败或错误时命令以非零状态退出，可用于 CI。
 - `bale eval --sandbox docker` 让任务中的 `shell`/`run_tests` 在容器内执行，复用 `BALE_SANDBOX_*` 限额；缺少 docker 可执行文件时直接报错，不会静默退回本机执行。
 - Docker 模式下 oracle 判定（F2P/P2P/hidden 的 pytest）也移入独立验收容器：验收容器在模型结束后、hidden 测试注入到 `verification` 目录之后才启动，每条形如一条独立命令；JUnit XML 通过 `/bale-evidence` 可写挂载回传，证据路径在容器内用 POSIX 路径重写。`manifest.oracle_execution` 由 `host` 变为 `container`，判定环境与任务执行环境使用同一个评测镜像。
-- 评测镜像单独定义在 `docker/eval.Dockerfile`（不要与部署用的根 `Dockerfile` 混用）：依赖来自哈希锁定的 `docker/eval-requirements.txt`，基础镜像 tag 可通过 `--build-arg BASE_IMAGE=python@sha256:...` 固定为可拉取的 registry digest。CI 构建后把可拉取 digest 写入 `eval-image.ref`，本地复现：
+- 评测镜像单独定义在 `docker/eval.Dockerfile`（不要与部署用的根 `Dockerfile` 混用）：依赖来自哈希锁定的 `docker/eval-requirements.txt`，基础镜像 tag 可通过 `--build-arg BASE_IMAGE=python@sha256:...` 固定为可拉取的 registry digest。可拉取 digest 由 CI 推送 GHCR 后作为 `eval-image-ref` workflow artifact 产出，**仓库不附带 `eval-image.ref`**：本地构建的镜像 digest 不可被他人拉取，写死一个伪造值反而会让 `docker pull` 失败。本地复现不需要 registry：
   ```bash
-  docker pull "$(cat eval-image.ref)"
+  docker build -f docker/eval.Dockerfile -t bale-eval:local .
   bale eval --suite examples/eval/golden/suite.json \
-    --sandbox docker --sandbox-image "$(cat eval-image.ref)"
+    --provider fake --sandbox docker --sandbox-image bale-eval:local
   ```
-- `manifest` 现在记录 `oracle` 指纹（执行位置、镜像 digest/ref、Python/pytest 版本）并纳入可比性判定；`hermetic=true` 仅在执行与判定都在容器、无网络、git 工作区干净且镜像有可拉取 ref 时成立。旧的 `hermetic=true` + `oracle_execution=host` baseline 与新口径不可比，需重新冻结。
+  该路径下 `manifest.hermetic=false`（本地镜像无可拉取 ref），是设计行为而非失败；只有使用 CI 产出的可拉取 digest 且 git 工作区干净时才会为 `true`。
+- `manifest` 记录 `oracle` 指纹（执行位置、镜像 digest/ref、Python/pytest 版本）并纳入可比性判定；`hermetic=true` 仅在执行与判定都在容器、无网络、git 工作区干净且镜像有可拉取 ref 时成立。旧的 `hermetic=true` + `oracle_execution=host` baseline 与新口径不可比，**当前仓库尚无重新冻结的官方 baseline**；历史数字只作实验记录，见[评测状态与已知限制](docs/evaluation/STATUS.md)。
 
 ### 运行报告
 
@@ -309,14 +310,17 @@ bale undo --workspace "$PWD" --session-id 6f1c1f6e-2e0e-4d0e-9d1e-2f7f1a9b8c11 \
 bale search --workspace "$PWD" --query "tool registry" --limit 5
 ```
 
-运行示例评测任务（FakeProvider 下会因未修改文件而失败，连接真实模型才有参考价值）：
+运行示例评测任务：默认使用本机沙箱，必须显式 `--allow-local`（非 hermetic，仅本地调试）；显式 `--provider fake` 可保证离线确定性，此时两道题因 FakeProvider 不修改文件而失败，属**预期行为**（`errors=0`）。注意根目录的 `.env` 若设置了 `BALE_PROVIDER=openai`，会覆盖默认 Provider 并调用真实端点：
 
 ```bash
 bale eval \
   --tasks examples/eval/tasks.json \
+  --provider fake --allow-local \
   --output "$PWD/.bale/eval.md" \
   --json "$PWD/.bale/eval.json"
 ```
+
+需要容器隔离与容器内判定时改用 `--sandbox docker`（见上文评测镜像说明），此时不需要 `--allow-local`。
 
 使用 DeepSeek 或本地 Ollama 作为真实 Provider：
 

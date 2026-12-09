@@ -359,14 +359,27 @@ bale search --workspace "$PWD" --query "how are sessions resumed" --json
 
 ### 4.10 固定任务评测
 
-`bale eval` 读取 JSON 任务文件，把每个 `fixture` 复制到系统临时目录后执行一个完整 Turn，再验证文件断言：
+`bale eval` 读取 JSON 任务文件，把每个 `fixture` 复制到系统临时目录后执行一个完整 Turn，再验证文件断言。默认后端是 `local`，**必须显式 `--allow-local`**（非 hermetic，仅本地调试）：
 
 ```bash
 bale eval \
   --tasks examples/eval/tasks.json \
+  --provider fake --allow-local \
   --output "$PWD/.bale/eval.md" \
   --json "$PWD/.bale/eval.json"
 ```
+
+`--provider fake` 保证离线确定性；若根目录 `.env` 设置了 `BALE_PROVIDER=openai`，不显式指定 Provider 就会调用该端点，结果取决于模型。FakeProvider 不改文件，`0/2` 是预期结果。
+
+需要容器执行与容器内判定时，先构建评测镜像再改用 `--sandbox docker`（此路径不需要 `--allow-local`）：
+
+```bash
+docker build -f docker/eval.Dockerfile -t bale-eval:local .
+bale eval --suite examples/eval/golden/suite.json \
+  --provider fake --sandbox docker --sandbox-image bale-eval:local
+```
+
+FakeProvider 不修改文件，写入类任务失败属预期；已入库的可核验结构回归证据见 [评测证据](evaluation/evidence/2026-12-09-structural-docker/README.md)。
 
 任务格式：
 
