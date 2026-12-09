@@ -1,5 +1,13 @@
 # golden-v1 首份真实效果 baseline
 
+> **状态（2026-12-09）：历史实验记录，结论口径已作废，请勿对外引用为当前能力分数。**
+> 本报告使用 `oracle_execution=host`（验收 pytest 在宿主机执行）；当前代码已把判定移入
+> 评测容器，`compare_reports()` 会判 `incomparable`。报告中的 `Hermetic: yes` 是当时
+> 口径下的判断，按当前严格定义不成立。此外 `repeat=1`、单模型（本地 `qwen3:8b`）、
+> Windows / Python 3.13.9 环境均不可复现。数字仅供追溯，权威口径见
+> [评测状态与已知限制](STATUS.md)，当前可核验产物见
+> [2026-12-09 结构回归证据](evidence/2026-12-09-structural-docker/README.md)。
+
 ## 问题
 
 在固定 golden 套件（20 个任务）上，用固定的真实本地模型跑一次完整评测，建立 DR-02 E4 的首份**不可覆盖**效果 baseline，记录真实起点，供后续候选（harness/model/prompt 变更）做配对比较。

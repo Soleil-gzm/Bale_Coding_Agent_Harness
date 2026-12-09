@@ -1,5 +1,11 @@
 # Bale Coding Agent Harness — 问题清单与改进跟踪
 
+> **状态（2026-12-09）：历史跟踪记录，状态已部分更新。**
+> 本文第四节的「oracle 暂缓」已落地；E4 相关结论因判定口径变更作废。
+> 2026-12-09 的代码审查另定位了一批判定逻辑问题（判定真源、冻结校验、
+> 送分题、安全违规恒为 0 等），完整清单与当前状态见
+> [评测状态与已知限制](../evaluation/STATUS.md)。
+
 - 生成日期：2026-11-28
 - 配套报告：[review-report.md](review-report.md)
 - 严重度定义：**阻断**（破坏 CI/演示/安全边界，必须立即处理）/ **高**（明显误导或功能不符）/ **中**（一致性或健壮性问题）/ **低**（优化或文档措辞）
@@ -51,7 +57,7 @@
 1. **高**：~~修正 `design.md` 状态（D1）与死链（D2）~~ ✅；**待做**：产出首份真实效果 baseline 完成 E4 收尾（D3 剩余工作）。
 2. **中**：~~修正 `quickstart.md`（D4）与 `sandbox.py` docstring（D5）、统一 E4 表述（D3）~~ ✅ 已完成。
 3. **低**：同工作区并发 Run 加文件锁（R4）；评估异步 HTTP 客户端改善取消及时性（R1）；缩小 TOCTOU 窗口（R2）。
-4. **暂缓**：把 oracle 验收命令移入容器（实现全链路封闭）。收益集中在跨机器复现与判定环境解耦；成本包括既有 baseline 作废、manifest 指纹扩展与 CI 改造，且对演示无可感知影响。触发条件：需要他人跨机器复现，或需要对外证明判定环境可复现。在此之前，文档统一按"agent 端隔离、判定在宿主"如实表述，不使用"全链路 hermetic"。
+4. **已落地（2026-12-06/07，见 [oracle 入容器方案](../eval-hermetic-oracle-plan.md)）**：oracle 验收命令已移入独立容器，判定与执行共用评测镜像，`oracle_execution` 与 oracle 指纹进入可比性判定。当初预估的代价也确实发生：既有 `golden-v1.json` baseline 作废、尚未重冻；本地构建镜像仍 `hermetic=false`，可拉取 digest 只在 CI 推送 GHCR 后存在。当前状态见 [STATUS.md](../evaluation/STATUS.md)。
 
 ---
 
@@ -81,4 +87,4 @@
 | E4-2 | 评测语义 | 中 | `test-bounded-budget` 任务 | oracle 全通过但 `run_status=failed`（达 max iterations=2）→ 任务判 failed。预算边界任务是否应将"达到迭代上限"视为场景成功需复核。 | 📝 待确认 | 复核该任务的场景契约与判定语义，避免与"模型未完成"混淆。 |
 | E4-3 | 稳定性 | 中 | `providers_openai.py` / 本地 Ollama | `edit-add-negative` 因单次模型请求 3 次超时（60s/次）失败，长任务在本地 7B/8B 模型上存在超时抖动。 | 📝 已知限制 | 属环境抖动；如需稳定 baseline，可提高单请求超时或换更强本地模型重跑。 |
 
-> 上述为 baseline 运行（`docs/evaluation/20261128-golden-v1-baseline.md`）的附带发现。E4-1 已修复并验证（recovery 0/3 → 3/3，整体 12/20 → 15/20，无回归）；E4-2 语义待复核；E4-3 属已知环境抖动。
+> 上述为 baseline 运行（`docs/evaluation/20261128-golden-v1-baseline.md`）的附带发现。E4-1 已修复（recovery 0/3 → 3/3，整体 12/20 → 15/20），但**该结论已随判定口径变更作废**；E4-2 语义待复核；E4-3 属已知环境抖动。另有一批判定逻辑问题在 2026-12-09 复核中定位，见 [STATUS.md](../evaluation/STATUS.md)。

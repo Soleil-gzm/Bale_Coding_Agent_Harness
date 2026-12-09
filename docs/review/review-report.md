@@ -1,5 +1,11 @@
 # Bale Coding Agent Harness — 代码审查与一致性校验报告
 
+> **状态（2026-12-09）：历史审查记录，部分结论已过时。**
+> 本报告写于 2026-11-28，当时测试数为 578 passed；当前为 613 collected / 0 failed。
+> 报告中的「MVP 已完成 / E4 已闭环」按当时的 `oracle_execution=host` 口径成立；
+> 判定移入容器后，历史 baseline 与 `improved` 结论已作废，评测效果证据层未闭环。
+> 当前权威口径见 [评测状态与已知限制](../evaluation/STATUS.md)。
+
 - 审查日期：2026-11-28
 - 审查范围：`src/bale_harness/`、`tests/`、`examples/`、根目录配置与 `docs/` 全部文档
 - 基线提交：`60038be`（审查起始）→ 修复提交：`892ce10`
@@ -10,12 +16,12 @@
 
 ## 0. 执行摘要
 
-**总体结论：项目处于"早期建设阶段"的尾声，核心 MVP 已全部完成并可演示；代码质量高、测试覆盖充分（578 passed），但存在少量文档-实现漂移与一处已修复的 lint 门禁断裂。**
+**总体结论（2026-11-28 时点）：运行时核心 MVP 已闭环并可演示；代码质量高、测试覆盖充分（当时 578 passed），存在少量文档-实现漂移与一处已修复的 lint 门禁断裂。评测的效果证据层在当时记为 E4 闭环，该结论现已因判定口径变更作废（见文首状态说明）。**
 
 | 维度 | 结论 |
 |---|---|
 | 实现 vs 文档 | 功能实现普遍超前于部分文档表述；发现 **7 处漂移点（D1–D7），现已全部修复**（修复提交见 §1.2 与附录 B） |
-| 开发进度 / MVP | **MVP 已完成**。B0–B10 全部落地；评测 DR-02 的 E1–E3 已实现，E4 仅缺"真实效果 baseline 产物" |
+| 开发进度 / MVP | **运行时 MVP 已完成**：B0–B10 全部落地；评测 DR-02 的 E1–E3 已实现。**E4 效果证据层当前未闭环**（历史 baseline 作废，见文首状态说明） |
 | 测试状态 | `pytest`：**578 passed / 7 skipped / 0 failed**（7 个为 Docker 集成测试，默认未设 `BALE_TEST_DOCKER=1` 时跳过）；Docker 实际可用，设 `BALE_TEST_DOCKER=1` 后 13 个 Docker 沙箱测试全过 |
 | 静态检查 | `ruff check` 修复后 **通过**；`ruff format --check` **通过**；`compileall examples` **通过** |
 | 可演示性 | **具备可演示条件**。离线路径（FakeProvider）的 CLI `turn`/`run`/`search` 端到端验证通过；演示前需处理 1 项环境注意事项（见 §4） |
@@ -157,7 +163,7 @@
 
 ### 高优先级
 1. ~~更新 `design.md` 状态（D1）~~ ✅ `05726c8`；~~修正 `design.md` 死链（D2）~~ ✅ `fb3accc`。
-2. ~~产出首份真实效果 baseline~~ ✅（`baselines/golden-v1.json`，12/20，hermetic）；~~candidate 配对比较收尾 E4~~ ✅（修复 E4-1 后以 `treatment=harness` 重跑：12/20 → 15/20，verdict=`improved`，无回归）。**E4 已闭环**，记录见 `docs/evaluation/20261128-golden-v1-candidate-harness.md`。
+2. ~~产出首份真实效果 baseline~~（`baselines/golden-v1.json`，12/20）与 ~~candidate 配对比较~~（12/20 → 15/20，`improved`）均已完成并记录，但**结论已作废**：判定移入容器后旧 baseline 不可比，且判定逻辑存在已知假阳性。E4 当前未闭环，重冻前置条件见 [STATUS.md](../evaluation/STATUS.md#6-重冻官方-baseline-的前置条件)。
 
 ### 中优先级（文档一致性）——已全部完成
 3. ~~修正 `quickstart.md`（D4）与 `sandbox.py` docstring（D5）~~ ✅ `7aa66ca`、`26ed5de`。

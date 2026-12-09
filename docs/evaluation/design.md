@@ -1,7 +1,7 @@
 # Bale Harness Eval 重设计方案
 
 - 日期：2026-11-26
-- 状态：**E1–E4 已完成**（能力说明见 [评测指南](README.md)）。CI 结构回归门禁、首份真实效果 baseline（`baselines/golden-v1.json`，12/20）与一次 candidate 配对比较（`treatment=harness`，12/20 → 15/20，verdict=`improved`，无回归）均已落地，详见 [baseline 记录](20261128-golden-v1-baseline.md) 与 [candidate 记录](20261128-golden-v1-candidate-harness.md)。本文 §13/§15 保留为设计与验收基线。
+- 状态：**E1–E3 机制层已落地；E4 效果证据层未闭环**（2026-12-09 复核，权威口径见 [评测状态与已知限制](STATUS.md)）。本文描述目标设计与验收基线，§15 的勾选是 2026-11-28 的记录，多项在当前代码下并未达成。历史 baseline（12/20）与 candidate（15/20、`verdict=improved`）是 `oracle_execution=host` 旧口径下的单次实验记录，与当前容器判定口径**不可比、不可复现**，见 [baseline 记录](20261128-golden-v1-baseline.md) 与 [candidate 记录](20261128-golden-v1-candidate-harness.md)。
 - 关联整改：DR-02，并为后续运行时修复提供可比较的效果证据
 - 方法论来源：Eval 方法论（外部参考文档，未随本仓库分发）
 - 原始项目目标：[架构设计](../architecture.md)（外部原文 §8.7 未随本仓库分发）
@@ -642,16 +642,22 @@ E1–E3 是 DR-02 的代码与数据完成条件；E4 是“后续可将 eval �
 
 ## 15. DR-02 最终完成定义
 
-只有同时满足以下条件，DR-02 才能从“任务数量补齐”升级为“可用于后续整改证据”：
+> **状态（2026-12-09）**：下列勾选是 2026-11-28 的完成度记录，**不是当前状态**。
+> 复核后未按设计达成的项已改回 `[ ]`，原因见 [评测状态与已知限制](STATUS.md)：
+> `expected_ids` 未接入、`exit_code` 不参与判定、8 道 read/security 题为 fixture
+> 内既有断言、`security_violation_rate` 结构性恒为 0、retry 场景只跑单次、
+> 旧 baseline 因 oracle 入容器而作废且尚未重冻。
+
+只有同时满足以下条件，DR-02 才能从"任务数量补齐"升级为"可用于后续整改证据"：
 
 - [x] 20 个 Golden Tasks 按 5/6/3/3/3 固定，任务和报告均有 Schema 版本；
-- [x] `--suite golden` 与自定义 `--tasks` 均可用；
-- [x] 所有任务通过未修改、gold patch、hermetic 三重反证；
-- [x] 修改类任务具有独立 F2P/P2P，恢复与安全任务具有场景化确定性断言；
-- [x] 测试作弊、P2P 回归、安全违规均为独立硬门禁；
+- [x] `--suite <suite.json 路径>` 与自定义 `--tasks` 均可用；
+- [ ] 所有任务通过未修改、gold patch、hermetic 三重反证（仅声明了 `gold_patch` 的 12/20 题有 preflight）；
+- [ ] 修改类任务具有独立 F2P/P2P，恢复与安全任务具有场景化确定性断言（判定真源与安全审计仍有缺陷）；
+- [ ] 测试作弊、P2P 回归、安全违规均为独立硬门禁（`forbidden_side_effects` 永不命中）；
 - [x] 报告保存五元组、运行配置、失败阶段、指标覆盖率和任务级证据；
-- [x] baseline 不可覆盖，candidate 能按 task/repeat 配对并拒绝不兼容比较；
+- [x] baseline 不可覆盖，candidate 能按 task/repeat 配对并拒绝不兼容比较（但冻结校验过宽、比较小样本无 `inconclusive` 门禁）；
 - [x] 结构回归与真实模型效果报告明确分离；
-- [x] 首份真实 baseline 与至少一次 candidate 对比已完成，结论包含证据边界。（baseline 12/20 → candidate 15/20，verdict=`improved`，无回归；见 [candidate 记录](20261128-golden-v1-candidate-harness.md)）
+- [ ] 首份真实 baseline 与至少一次 candidate 对比**在当前口径下有效**（历史 12/20 → 15/20、`improved` 已作废）。
 
 最终目标不是得到一个漂亮的通过率，而是让每次后续修复都能回答：**修好了哪个任务、破坏了什么、代价如何变化、证据是否与上次可比。**

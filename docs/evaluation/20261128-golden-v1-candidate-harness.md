@@ -1,5 +1,12 @@
 # golden-v1 candidate 对比：recovery integrity 假阴性修复（treatment=harness）
 
+> **状态（2026-12-09）：历史实验记录，`improved` 结论不可复现，请勿对外引用。**
+> 对照的 baseline 使用 `oracle_execution=host`，当前代码判定已移入容器，
+> `compare_reports()` 会返回 `incomparable`；且 `repeat=1`、单模型、比较器当时
+> 也缺少小样本 `inconclusive` 门禁。另外本次提升来源是**评测框架修复**（消除
+> integrity 假阴性），不是 Agent 能力变化。文中 12/20 → 15/20 与 `verdict=improved`
+> 仅作历史追溯，权威口径见 [评测状态与已知限制](STATUS.md)。
+
 ## 问题
 
 `golden-v1` baseline 中 3 个 recovery 任务失败，其中 2 个在 F2P/P2P/hidden 全通过时仍被判 failed。根因是评测框架把恢复场景的会话库 `.bale-recovery.db` 建在 agent 工作区内，被 integrity 快照计为 agent 改动（E4-1）。本次验证：把该 DB 移出工作区后，recovery 分类的真实通过率是否回升，且不引入回归。
