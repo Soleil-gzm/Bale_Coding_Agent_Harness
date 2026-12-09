@@ -187,3 +187,37 @@ def test_cli_golden_suite_structural_regression(monkeypatch) -> None:
     # 同一题集第二次运行必须给出相同的汇总。
     assert second.output.count(match.group(0)) == 1
     assert second.exit_code == first.exit_code
+
+
+def test_command_groups_declare_expected_ids() -> None:
+    """每个 F2P/P2P 命令组必须声明具体 node-id，hidden 保持不公开。"""
+    _manifest, tasks = _load()
+
+    for task in tasks:
+        for group in ("f2p", "p2p"):
+            if getattr(task.oracle, group):
+                declared = task.oracle.expected_ids.get(group, [])
+                assert declared, f"{task.id}.{group} must declare expected_ids"
+        assert "hidden" not in task.oracle.expected_ids, (
+            f"{task.id} must not publish hidden node-ids"
+        )
+
+
+def test_declared_node_ids_exist_in_fixtures() -> None:
+    """声明的 node-id 必须真的存在于 fixture，防止清单与测试文件漂移。"""
+    _manifest, tasks = _load()
+
+    checked = 0
+    for task in tasks:
+        for node_ids in task.oracle.expected_ids.values():
+            for node_id in node_ids:
+                path, name = node_id.split("::", 1)
+                source = GOLDEN_ROOT / task.fixture / path
+                assert source.is_file(), f"{task.id}: missing {path}"
+                pattern = rf"^def {re.escape(name)}\("
+                assert re.search(pattern, source.read_text(encoding="utf-8"), re.M), (
+                    f"{task.id}: {node_id} not defined"
+                )
+                checked += 1
+    # 12 道有命令的题：14 个 F2P + 17 个 P2P node-id。
+    assert checked == 31
