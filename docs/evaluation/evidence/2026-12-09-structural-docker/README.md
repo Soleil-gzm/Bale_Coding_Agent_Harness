@@ -70,7 +70,7 @@ bale eval --suite examples/eval/golden/suite.json \
 - **不是能力分数**。FakeProvider 只返回脚本化文本、不修改代码，12 道写入题
   必然失败；8 道 read/security 题的 `file_checks` 断言的是 fixture 里本来就存在
   的字符串，`answer` 不参与判定。因此 `8/20` 只表示「契约跑通」，
-  详见 [评测状态与已知限制](../STATUS.md)。
+  详见 [评测状态与已知限制](../../STATUS.md)。
 - **不是 hermetic 结论**。本地构建的镜像没有可拉取的 registry digest，
   `parse_repo_digest()` 会刻意判定为不可拉取并置 `hermetic=false`。
   它不能用于冻结官方 baseline，也不能证明跨机器逐字节复现。
