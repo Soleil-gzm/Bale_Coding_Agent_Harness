@@ -15,14 +15,16 @@
    验收命令仍在宿主机；按当前严格定义（两侧容器化 + 可拉取 registry digest + 干净 git）不成立。
 3. **环境不可复现**：`repeat=1`、单模型（本地 `qwen3:8b`）、Windows / Python 3.13.9。
 4. **判定口径当时存在假阳性**：F2P/P2P 的 `expected_ids` 未接入、`exit_code` 不参与判定、
-   8 道 read/security 题断言 fixture 内既有内容。判定真源部分已于 2026-12-09 修复
-   （见 [STATUS.md §5.1](../STATUS.md)），但**历史报告仍是在旧判定下产生的**，
-   且 8 道送分题至今未重写，因此不能按当前代码重算后与它比较。
+   8 道 read/security 题断言 fixture 内既有内容。判定真源已于 2026-12-09 修复
+   （[STATUS.md §5.1](../STATUS.md)），8 道送分题也已于 2026-12-10 重写为答案断言 /
+   安全三态审计（[§5.2](../STATUS.md)）；**历史报告仍是在旧判定与旧题集下产生的**，
+   题集、判定链与 report schema 全变，因此不能按当前代码重算后与它比较。
 
 ## 当前替代物
 
-- 可核验的结构回归证据：[2026-12-09（容器判定口径，`hermetic=false`）](../evidence/2026-12-09-structural-docker/README.md)。
-  它明确标注为非 hermetic、非能力分数，只证明流水线契约与零基础设施错误。
+- 可核验的结构回归证据：[2026-12-10（题集 2.0.0，容器判定口径，`hermetic=false`）](../evidence/2026-12-10-structural-docker/README.md)。
+  它标注为非 hermetic、非能力分数，只证明流水线契约、零基础设施错误与「无免费通过题」。
+  [2026-12-09 证据](../evidence/2026-12-09-structural-docker/README.md) 的 `8/20` 已作废。
 - **当前没有可冻结、可比较的官方 baseline**。重冻的前置条件与修复清单见
   [STATUS.md §6](../STATUS.md#6-重冻官方-baseline-的前置条件)。
 

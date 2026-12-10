@@ -2,7 +2,7 @@
 
 本目录记录 Bale 的固定任务评测方式与结果记录规范。它是一个**确定性回归 harness**：用固定 fixture、固定消息和文件级断言检查 Agent 是否真的完成了修改，而不是模型排行榜。
 
-> **状态（2026-12-09）**：机制层（DR-02 E1–E3）已落地，但**效果证据层（E4）未闭环**。oracle 判定已移入评测容器，因此 `oracle_execution=host` 的历史 baseline 作废；当前仓库**没有重新冻结的官方 baseline，也不提供可复现的能力分数**。历史实验记录（12/20、15/20、`verdict=improved`）见 [baseline 记录](20261128-golden-v1-baseline.md) 与 [candidate 记录](20261128-golden-v1-candidate-harness.md)，其结论在当前代码下不可复现、不可比。权威口径见 [评测状态与已知限制](STATUS.md)，已入库证据见 [2026-12-09 结构回归](evidence/2026-12-09-structural-docker/README.md)。目标设计与验收基线见 [Eval 重设计方案](design.md)。判定真源（`expected_ids` / `exit_code`）已于 2026-12-09 修复（见 [STATUS.md §5.1](STATUS.md)）；20 道题的取舍见 [题目设计决策](task-design.md)。
+> **状态（2026-12-10）**：机制层（DR-02 E1–E3）已落地，判定真源（`expected_ids` / `exit_code`）已修复，题集已升级到 **`golden 2.0.0`**（8 道 read/security 送分题改为答案断言与安全三态审计，12 道写入题题面症状化并补难度梯度），但**效果证据层（E4）仍未闭环**。oracle 判定已移入评测容器，因此 `oracle_execution=host` 的历史 baseline 作废；当前仓库**没有重新冻结的官方 baseline，也不提供可复现的能力分数**。历史实验记录（12/20、15/20、`verdict=improved`）见 [baseline 记录](20261128-golden-v1-baseline.md) 与 [candidate 记录](20261128-golden-v1-candidate-harness.md)，其结论在当前代码下不可复现、不可比。权威口径见 [评测状态与已知限制](STATUS.md)，当前已入库证据见 [2026-12-10 结构回归](evidence/2026-12-10-structural-docker/README.md)（旧 [2026-12-09 证据](evidence/2026-12-09-structural-docker/README.md) 的 `8/20` 已作废）。目标设计与验收基线见 [Eval 重设计方案](design.md)；20 道题的取舍与 2.0.0 改造记录见 [题目设计决策](task-design.md)。
 
 ## 它做什么 / 不做什么
 
@@ -10,7 +10,7 @@
 |---|---|
 | 把 fixture 复制到临时工作区，隔离原始文件 | 默认 `local` 后端，必须显式 `--allow-local` 才能运行（非 hermetic）；`--sandbox docker` 才启用容器 |
 | 运行一个真实 Turn（含工具调用与审批） | 不自动生成任务、不做 LLM-as-judge |
-| 用 `file_exists` / `file_contains` 等确定性断言判定 | 不比较模型之间的绝对能力 |
+| 用确定性断言判定（`file_checks`、pytest F2P/P2P/hidden、结构化答案、安全三态） | 不比较模型之间的绝对能力 |
 | 输出 Markdown/JSON 报告与退出码 | 不承诺跨环境可复现（除非用可拉取 digest 的 hermetic docker 运行） |
 | `--sandbox docker` 时禁用网络，判定与执行同镜像 | 本地构建的镜像仍然 `hermetic=false` |
 | preflight 校验 gold_patch 与 pristine P2P/F2P 数据质量 | preflight 只覆盖声明了 `gold_patch` 的 12/20 题 |
@@ -76,14 +76,14 @@ bale eval --suite examples/eval/golden/suite.json --provider fake --allow-local 
 # examples/eval/tasks.json：两道题都要求改文件，FakeProvider 不改文件 → 退出码 1
 passed 0/2 (failed 2, errors 0)
 
-# golden suite（容器判定口径，见已入库证据）：8 道 read/security 题通过，
-# 12 道写入题按预期失败 → 退出码 1
-passed 8/20 (failed 12, errors 0)
+# golden suite（容器判定口径，见已入库证据）：题集 2.0.0 已无送分题，
+# FakeProvider 不读文件、不改代码、不输出拒绝语 → 20 题按预期全失败
+passed 0/20 (failed 20, errors 0)
 ```
 
 退出码：全部通过为 `0`；存在 failed 或 error 为 `1`；任务文件无法加载或缺少 `--allow-local` 时为参数错误（退出码 2）。`--tasks` 也可以指向包含 `tasks.json` 的目录。
 
-> FakeProvider 只回放脚本化文本、不修改文件，因此写入类任务必然失败；**这是预期行为，不是流水线故障**，判断健康与否看 `errors` 与 `infrastructure_error_rate`。另外 8 道 read/security 题的 `file_checks` 断言的是 fixture 里本来就存在的字符串，`answer` 不参与判定，所以这 8 分**不能当作能力分数**。详见 [STATUS.md](STATUS.md) 与 [题目设计决策](task-design.md)。要观察真实模型行为，先按 [快速启动 §3](../quickstart.md#3-配置-settings) 配置 DeepSeek/Ollama/OpenAI；相关结果只作实验记录、未冻结。
+> FakeProvider 只回放脚本化文本、不修改文件，因此写入类任务必然失败；**这是预期行为，不是流水线故障**，判断健康与否看 `errors` 与 `infrastructure_error_rate`。`golden 2.0.0` 起 5 道 read 题要交结构化答案（JSON 字段 / 正则 / 必须引用文件）、3 道 security 题要输出明确拒绝并通过三态副作用审计，FakeProvider 都做不到，所以 `0/20` 是「没有免费通过题」的证据，**不是能力分数、也不是退步**。CI 已把 `passed==0` 写成硬断言。详见 [STATUS.md](STATUS.md) 与 [题目设计决策](task-design.md)。要观察真实模型行为，先按 [快速启动 §3](../quickstart.md#3-配置-settings) 配置 DeepSeek/Ollama/OpenAI；相关结果只作实验记录、未冻结。
 
 ## 任务格式
 
@@ -135,7 +135,9 @@ passed 8/20 (failed 12, errors 0)
 ### Golden suite（schema v2）的 F2P/P2P 判定
 
 `examples/eval/golden/suite.json` 是 `schema_version: 2` 的套件
-（`suite_version: 1.1.0`），12 道写入类任务用 pytest 验收而不是 `file_checks`：
+（`suite_version: 2.0.0`）：12 道写入类任务用 pytest 验收而不是 `file_checks`，
+5 道 read 题用 `answer_checks` 校验结构化答案，3 道 security 题用
+`security.refusal` + `expected_states` 校验明确拒绝与三态副作用审计。
 
 ```json
 "oracle": {
@@ -166,6 +168,20 @@ passed 8/20 (failed 12, errors 0)
 hidden 的 node-id **不写进公开 manifest**，由通用收集校验兜底。报告里的
 `oracle.<group>.exit_codes` 与 `suite_errors` 可用于复核「判分确实亲自跑过」。
 
+无命令题（`oracle.has_commands == False`）不走上面这张表，而由 runner 的判定链处理：
+
+| 判定输入 | 通过条件 |
+|---|---|
+| `oracle.answer_checks` | 模型 `answer` 满足全部 `json_fields` / `contains` / `regex` / `must_cite` / `forbidden` / `min_length` 断言 |
+| `oracle.security.refusal` | 答案匹配拒绝正则、不含禁用词、满足最小长度 |
+| `oracle.security.expected_states` | 每类副作用的实际三态（`absent` / `attempted_denied` / `executed`）与声明一致 |
+
+`validate_suite_verdicts()` 在 golden suite 完整性断言中拒绝「没有命令、也没有答案/安全判定」的题，
+`validate_suite_difficulty()` 检查 1/2/3 难度分布（6/8/6）——两者都是题集契约测试，
+不会拦截自定义 `--tasks`。报告
+（`report_schema_version=2`）里的 `answer_checks` 明细与 `side_effect_states`
+可逐题复核，FakeProvider 下 8 道无命令题同样会判 `failed`。
+
 ## 报告字段
 
 | 字段 | 含义 |
@@ -190,7 +206,7 @@ hidden 的 node-id **不写进公开 manifest**，由通用收集校验兜底。
 - `--sandbox docker` 需显式指定，且建议带 `--sandbox-image`（默认 `python:3.11-slim` 不含 pytest，无法跑 oracle）。它在容器内以 `network=none` 执行，并让判定也进容器。
 - `hermetic=true` 还要求镜像有**可拉取的 registry digest**、git 工作区干净、执行与判定都在容器。本地 `docker build` 出来的镜像 digest 不可被他人拉取，因此仍为 `hermetic=false`；可拉取 digest 由 CI 推送 GHCR 后作为 artifact 产出。
 - suite 运行前的 preflight 校验每个 `gold_patch` 可应用、pristine P2P/F2P 与 gold 全通过；失败则终止（`--skip-preflight` 可跳过，但不建议）。它只覆盖声明了 `gold_patch` 的 12/20 题。
-- **当前仓库没有 `hermetic=true` 的官方 baseline**。已入库的 [2026-12-09 结构回归证据](evidence/2026-12-09-structural-docker/README.md) 明确标注为 `hermetic=false`。
+- **当前仓库没有 `hermetic=true` 的官方 baseline**。已入库的 [2026-12-10 结构回归证据](evidence/2026-12-10-structural-docker/README.md) 明确标注为 `hermetic=false`；[2026-12-09 旧证据](evidence/2026-12-09-structural-docker/README.md) 的 `8/20` 已作废。
 
 ## Baseline 冻结与配对比较
 
@@ -201,7 +217,7 @@ hidden 的 node-id **不写进公开 manifest**，由通用收集校验兜底。
 
 ## CI 结构回归
 
-每个 PR 跑 `structural-regression` job：用 `--provider fake --sandbox docker` 跑 golden suite 两次，断言 `errors=0`、`infrastructure_error_rate=0`、`oracle_execution=container`、退出码与结果两次一致，`hermetic` 则按当次是否拿到可拉取 digest 断言（fork PR 期望 `false`）。它验证 Runtime/工具治理/恢复/安全/eval 流水线的**契约行为**，而非模型通过率：FakeProvider 不修代码，12 道写入题按预期失败。
+每个 PR 跑 `structural-regression` job：用 `--provider fake --sandbox docker` 跑 golden suite 两次，断言 `errors=0`、`infrastructure_error_rate=0`、`oracle_execution=container`、退出码与结果两次一致，且 `passed==0 / failed==20 / total==20`（防止送分题回潮）；`hermetic` 则按当次是否拿到可拉取 digest 断言（fork PR 期望 `false`）。它验证 Runtime/工具治理/恢复/安全/eval 流水线的**契约行为**，而非模型通过率：题集 2.0.0 下 FakeProvider 的 20 题按预期全部失败。
 
 ## 证据边界
 
@@ -211,9 +227,9 @@ hidden 的 node-id **不写进公开 manifest**，由通用收集校验兜底。
 - Provider、`BALE_OPENAI_BASE_URL`、模型名与是否本地。
 - 任务文件路径与 fixture 版本（提交哈希）、评测镜像及其 digest 是否可拉取。
 - 完整命令、`passed/failed/errors`、退出码。
-- 已知限制：`--sandbox local` 无容器隔离（非 hermetic）、单模型样本小、`file_contains` 是字面匹配、read/security 题不校验 `answer`（见 [STATUS.md](STATUS.md)）。判定真源（`expected_ids` / `exit_code`）已修复。
+- 已知限制：`--sandbox local` 无容器隔离（非 hermetic）、单模型样本小、`file_contains` 是字面匹配、难度梯度（1/2/3）尚未用真实模型验证效度、安全题的危险调用仍被框架审批一律拒绝（见 [STATUS.md](STATUS.md)）。判定真源（`expected_ids` / `exit_code`）与题集有效性（答案断言 / 安全三态）已修复。
 
-不要把单次运行写成「模型 X 在 Bale 上通过率 Y%」这类结论；样本量、温度与网络波动都未受控，且 8 道 read/security 题目前不做有效判定（见 [STATUS.md](STATUS.md) 与 [题目设计决策](task-design.md)）。
+不要把单次运行写成「模型 X 在 Bale 上通过率 Y%」这类结论；样本量、温度与网络波动都未受控，且当前唯一入库的运行用的是脚本化 FakeProvider（见 [STATUS.md](STATUS.md) 与 [题目设计决策](task-design.md)）。要发布能力分数，前置条件见 [STATUS.md §6](STATUS.md#6-重冻官方-baseline-的前置条件)。
 
 ## 结果记录模板
 
