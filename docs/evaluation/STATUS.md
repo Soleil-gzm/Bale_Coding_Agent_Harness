@@ -137,7 +137,7 @@ K-1、K-4 已于 2026-12-10 前修复，K-5 部分改善；**其余仍未修复*
 | K-7 | `eval/metrics.py` | `cost_per_success` 实现为「成功任务的平均成本」，`design.md §8.2` 要求「全部 scheduled 任务总成本 / resolved 数」，排除了失败任务成本；无 coverage 说明时返回 `null` |
 | K-8 | `eval/compare.py` | `INCONCLUSIVE_MARGIN` 只在「同时有新增通过和新增失败」时生效；`+3/-0`、`repeat=1`、单模型直接判 `improved`，无配对 bootstrap / McNemar，也不检查 regression/cheating 硬门禁 |
 | K-9 | `eval/compare.py`、`eval/manifest.py` | `comparability_fields()` 不含 `feature_flags`、`hermetic`、git commit；`oracle.python/pytest_version` 是静态读 `docker/eval-requirements.txt` 的声明值，不是实测值 |
-| K-10 | `eval/scenarios.py` `_build_loop()` | 未传 `retriever` / `checkpoint` / `context_window`，而 CLI/HTTP 都传了。**评测对象与真实 Runtime 不是同一个装配**（注：`_tool_fingerprint()` 已升级为哈希全量 `build_default_tools(guard)` 的 spec，此子项 2026-12-10 复核时已修复） |
+| K-10 ⚠️ 部分对齐 | `eval/scenarios.py` `_build_loop()` | 已对齐 `context_window`（镜像 `settings.context_window`）；`_tool_fingerprint()` 已覆盖全量工具 spec。**剩余有意偏差**：`retriever` 故意不接（fixture 太小，注入 BM25 片段会扭曲判定语义，见 `_build_loop` docstring），`checkpoint` 由 runner 自管。评测对象与 CLI 装配除"有意关闭项"外已一致 |
 | K-11 | `eval/runner.py` preflight | 恒走宿主 runner（`cli.py` 注释明说），candidate 判定在容器，两者 pytest 版本可能不同，而 `regression_rate` 用两者 node-id 求集合差；preflight 只覆盖声明了 `gold_patch` 的 12/20 题 |
 | K-12 | `eval/integrity.py` / `runner.py` | `_restore_forbidden` 只恢复声明的 glob，根目录新增 `conftest.py` / `pytest.ini` 不受保护 |
 | K-13 | `agent/sandbox.py` `SandboxCommandRunner` | 每个实例启动一个 `run_forever()` 私有线程且从不关闭（每题 + preflight 各一个）；`run_tasks` 在 `write_task_evidence` 之后才赋 `repeat_index`，evidence 里恒为 0；`resume` 后迭代预算被重置 |

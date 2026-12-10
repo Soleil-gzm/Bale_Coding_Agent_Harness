@@ -18,6 +18,7 @@ from typing import TYPE_CHECKING, Any
 from pydantic import BaseModel, ConfigDict, Field
 
 from bale_harness.agent.approval import PolicyApprover, auto_approve
+from bale_harness.agent.context import DEFAULT_CONTEXT_WINDOW
 from bale_harness.agent.cost import CostRates
 from bale_harness.agent.loop import build_default_loop
 from bale_harness.agent.messages import ToolCall, ToolSpec
@@ -254,7 +255,19 @@ def _build_loop(
     session: SessionStore | None = None,
     tracer: TraceExporter | None = None,
     cost_rates: CostRates | None = None,
+    context_window: int = DEFAULT_CONTEXT_WINDOW,
 ):
+    """Build the agent loop for one eval task.
+
+    Deliberate deviations from the CLI/HTTP assembly (K-10 alignment):
+    - ``retriever`` is intentionally NOT wired. Eval fixtures are small (tens
+      of lines); injecting BM25 excerpts would feed the model pre-chewed
+      snippets and distort the task's judging semantics. This is an explicit
+      design choice, not an assembly omission.
+    - ``context_window`` mirrors ``settings.context_window`` (default
+      128000) so history trimming behaves identically to the CLI runtime.
+    - ``checkpoint`` is left to the runner's own ShadowGit lifecycle.
+    """
     return build_default_loop(
         provider,
         workspace,
@@ -263,6 +276,7 @@ def _build_loop(
         interrupt_hook=interrupt_hook,
         extra_tools=extra_tools,
         session=session,
+        context_window=context_window,
         tracer=tracer,
         cost_rates=cost_rates,
     )
