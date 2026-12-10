@@ -164,28 +164,6 @@ class TraceSpanSink:
             return
 
 
-class NullTraceExporter:
-    """Exporter that discards every event."""
-
-    async def bind(self, turn: Turn) -> None:
-        return None
-
-    async def emit(
-        self,
-        event: str,
-        *,
-        iteration: int | None = None,
-        name: str | None = None,
-        status: str | None = None,
-        duration_ms: int | None = None,
-        span_type: SpanType | None = None,
-        span_id: str | None = None,
-        parent_id: str | None = None,
-        data: dict[str, Any] | None = None,
-    ) -> None:
-        return None
-
-
 class JsonlTraceExporter:
     """Append one JSON object per line to ``path``.
 

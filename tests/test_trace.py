@@ -5,7 +5,6 @@ from uuid import uuid4
 
 from bale_harness.agent.trace import (
     JsonlTraceExporter,
-    NullTraceExporter,
     TraceEvent,
     read_trace,
 )
@@ -176,20 +175,6 @@ def test_jsonl_exporter_without_limit_never_rotates(tmp_path: Path) -> None:
 
     assert len(_read(path)) == 20
     assert list(tmp_path.glob("trace.jsonl.*")) == []
-
-
-def test_null_exporter_writes_nothing(tmp_path: Path) -> None:
-    turn = _turn(tmp_path)
-
-    async def scenario() -> None:
-        exporter = NullTraceExporter()
-        await exporter.bind(turn)
-        await exporter.emit("turn_started")
-        await exporter.emit("turn_finished", status="completed")
-
-    asyncio.run(scenario())
-
-    assert list(tmp_path.iterdir()) == []
 
 
 def test_read_trace_round_trips_and_skips_bad_lines(tmp_path: Path) -> None:
