@@ -1,0 +1,12 @@
+--- a/collector.py
++++ b/collector.py
+@@ -1,6 +1,8 @@
+ """Collector helpers for the mutable-default task."""
+ 
+ 
+-def collect(item, bucket=[]):
++def collect(item, bucket=None):
++    if bucket is None:
++        bucket = []
+     bucket.append(item)
+     return bucket

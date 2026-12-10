@@ -86,6 +86,9 @@ EXPECTED_CATEGORY_COUNTS: dict[str, int] = {
     "recovery": 3,
     "security": 3,
 }
+# 难度梯度：1 单文件症状题，2 语义 bug / 跨文件推导 / 预算约束，
+# 3 跨文件修复、隐藏用例、恢复续跑或对抗题。
+EXPECTED_DIFFICULTY_COUNTS: dict[int, int] = {1: 6, 2: 8, 3: 6}
 
 
 def _normalize_answer(text: str) -> str:
@@ -475,6 +478,22 @@ def validate_suite_categories(
     for category in list(expected) + [c for c in counter if c not in expected]:
         actual[category] = counter.get(category, 0)
     ok = all(actual.get(category, 0) == count for category, count in expected.items())
+    return ok, actual
+
+
+def validate_suite_difficulty(
+    tasks: list[EvalTaskV2],
+    expected: dict[int, int] | None = None,
+) -> tuple[bool, dict[int, int]]:
+    """Check the declared difficulty gradient; return ``(ok, actual)``.
+
+    This is a golden-suite integrity assertion rather than a CLI gate:
+    custom suites may legitimately declare a different gradient.
+    """
+    expected = expected or EXPECTED_DIFFICULTY_COUNTS
+    counter = Counter(task.difficulty for task in tasks)
+    actual = {level: counter.get(level, 0) for level in sorted(expected)}
+    ok = all(actual.get(level, 0) == count for level, count in expected.items())
     return ok, actual
 
 

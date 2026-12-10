@@ -1,0 +1,8 @@
+--- a/nested.py
++++ b/nested.py
+@@ -4,4 +4,4 @@
+ 
+ 
+ def clone_grid(grid):
+-    return copy.copy(grid)
++    return copy.deepcopy(grid)

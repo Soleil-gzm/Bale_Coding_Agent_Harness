@@ -1,0 +1,8 @@
+--- a/strip_tags.py
++++ b/strip_tags.py
+@@ -4,4 +4,4 @@
+ 
+ 
+ def strip_tags(text):
+-    return re.sub(r"<.*>", "", text)
++    return re.sub(r"<[^>]*>", "", text)

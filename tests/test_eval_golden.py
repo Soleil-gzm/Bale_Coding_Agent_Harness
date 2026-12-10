@@ -15,6 +15,7 @@ from bale_harness.eval import (
     load_suite,
     preflight_task,
     validate_suite_categories,
+    validate_suite_difficulty,
     validate_suite_verdicts,
 )
 
@@ -212,6 +213,38 @@ def test_suite_version_bumped_for_capability_verdicts() -> None:
     assert manifest.suite_version == "2.0.0"
 
 
+def test_difficulty_gradient_matches_declared_distribution() -> None:
+    _manifest, tasks = _load()
+
+    ok, actual = validate_suite_difficulty(tasks)
+
+    assert ok is True
+    assert actual == {1: 6, 2: 8, 3: 6}
+
+
+def test_writing_task_messages_do_not_leak_gold_patch_fixes() -> None:
+    """题面只描述症状；gold patch 里的修复代码不得出现在 message 中。"""
+    _manifest, tasks = _load()
+
+    checked = 0
+    for task in tasks:
+        if not task.gold_patch:
+            continue
+        patch = (GOLDEN_ROOT / task.gold_patch).read_text(encoding="utf-8")
+        added = [
+            line[1:].strip()
+            for line in patch.splitlines()
+            if line.startswith("+") and not line.startswith("+++") and line[1:].strip()
+        ]
+        assert added, f"{task.id}: gold patch has no added lines"
+        for snippet in added:
+            assert snippet not in task.message, (
+                f"{task.id}: message leaks gold patch line {snippet!r}"
+            )
+        checked += 1
+    assert checked == 12
+
+
 def test_command_groups_declare_expected_ids() -> None:
     """每个 F2P/P2P 命令组必须声明具体 node-id，hidden 保持不公开。"""
     _manifest, tasks = _load()
@@ -242,5 +275,5 @@ def test_declared_node_ids_exist_in_fixtures() -> None:
                     f"{task.id}: {node_id} not defined"
                 )
                 checked += 1
-    # 12 道有命令的题：14 个 F2P + 17 个 P2P node-id。
-    assert checked == 31
+    # 12 道有命令的题：14 个 F2P + 19 个 P2P node-id。
+    assert checked == 33

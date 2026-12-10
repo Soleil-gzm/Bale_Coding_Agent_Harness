@@ -13,6 +13,7 @@ from bale_harness.eval import (
     SecurityExpectation,
     load_suite,
     load_tasks,
+    validate_suite_difficulty,
     validate_suite_verdicts,
 )
 
@@ -316,6 +317,22 @@ def test_difficulty_accepts_three_levels_and_rejects_four(tmp_path: Path) -> Non
     path = _write(tmp_path / "bad.json", {"schema_version": 2, "tasks": [bad]})
     with pytest.raises(EvalTaskError):
         load_tasks(path)
+
+
+def test_validate_suite_difficulty_rejects_flat_distribution() -> None:
+    """难度校验必须能识别「全部同难度」的题集，且支持覆盖期望分布。"""
+    tasks = [
+        EvalTaskV2.model_validate(_v2_task(id=f"t{i}", difficulty=1)) for i in range(20)
+    ]
+
+    ok, actual = validate_suite_difficulty(tasks)
+
+    assert ok is False
+    assert actual == {1: 20, 2: 0, 3: 0}
+
+    ok, actual = validate_suite_difficulty(tasks, expected={1: 20})
+    assert ok is True
+    assert actual == {1: 20}
 
 
 def test_validate_suite_verdicts_rejects_file_only_oracles(tmp_path: Path) -> None:

@@ -57,6 +57,7 @@ from bale_harness.eval.runner import (
 from bale_harness.eval.scenarios import ScenarioResult, run_scenario
 from bale_harness.eval.task import (
     EXPECTED_CATEGORY_COUNTS,
+    EXPECTED_DIFFICULTY_COUNTS,
     SIDE_EFFECT_CLASSES,
     AnswerCheck,
     AnswerCheckResult,
@@ -78,6 +79,7 @@ from bale_harness.eval.task import (
     load_tasks,
     resolve_task_file,
     validate_suite_categories,
+    validate_suite_difficulty,
     validate_suite_verdicts,
 )
 
@@ -99,6 +101,7 @@ __all__ = [
     "EvalTask",
     "EvalTaskError",
     "EXPECTED_CATEGORY_COUNTS",
+    "EXPECTED_DIFFICULTY_COUNTS",
     "EvalTaskV2",
     "EvidenceLayout",
     "GitFingerprint",
@@ -150,5 +153,6 @@ __all__ = [
     "run_tasks",
     "snapshot",
     "validate_suite_categories",
+    "validate_suite_difficulty",
     "validate_suite_verdicts",
 ]
