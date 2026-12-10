@@ -30,14 +30,14 @@ Bale Coding Agent Harness 是一个本地优先的 Coding Agent 运行时与工�
 | [quickstart.md](quickstart.md) | 安装、配置、CLI/HTTP/MCP 的可复制命令与预期输出 | 首次使用者、接入方 |
 | [demo.md](demo.md) | 免 API Key 的离线演示路径、可复制命令与展示边界 | 面试 / 评审演示 |
 | [evaluation/STATUS.md](evaluation/STATUS.md) | **当前能证明什么、已知问题清单、重冻前置条件与追问速答** | 所有人 |
-| [evaluation/task-design.md](evaluation/task-design.md) | 20 道题的设计取舍、外部评测方法论对照与后续改造计划 | 评审者、面试问答 |
+| [evaluation/task-design.md](evaluation/task-design.md) | 20 道题的设计取舍、外部评测方法论对照与 `golden 2.0.0` 改造记录 | 评审者、面试问答 |
 | [configuration.md](configuration.md) | 配置优先级、环境变量总表、Provider/HTTP/MCP/检索/执行沙箱开关与校验失败 | 部署者、接入方 |
 | [deployment.md](deployment.md) | 镜像构建、Compose 运行、卷、认证、MCP 挂载与容器加固 | 部署者、运维 |
 | [architecture.md](architecture.md) | 当前实现分层、模块职责、核心契约、数据流、测试与演进约束 | 贡献者、评审者 |
 | [troubleshooting.md](troubleshooting.md) | 按现象组织的安装/运行/HTTP/MCP/检索/评测排错 | 使用者、运维 |
 | [security.md](security.md) | 信任模型、工作区/审批/执行/MCP/HTTP 边界、密钥与提示注入 | 安全评审、部署者 |
 | [evaluation/README.md](evaluation/README.md) | 评测 harness 的用法、任务格式、报告字段与证据边界 | 评测者、评审者 |
-| [evaluation/evidence/2026-12-09-structural-docker](evaluation/evidence/2026-12-09-structural-docker/README.md) | 随仓库提交的可核验结构回归产物与复现命令 | 评审者、复现者 |
+| [evaluation/evidence/2026-12-10-structural-docker](evaluation/evidence/2026-12-10-structural-docker/README.md) | 随仓库提交的当前可核验结构回归产物与复现命令 | 评审者、复现者 |
 
 ## 写作与维护约定
 

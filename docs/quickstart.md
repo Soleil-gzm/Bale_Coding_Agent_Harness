@@ -379,7 +379,7 @@ bale eval --suite examples/eval/golden/suite.json \
   --provider fake --sandbox docker --sandbox-image bale-eval:local
 ```
 
-FakeProvider 不修改文件，写入类任务失败属预期；已入库的可核验结构回归证据见 [评测证据](evaluation/evidence/2026-12-09-structural-docker/README.md)。
+FakeProvider 不读文件、不修代码、也不输出明确拒绝，`golden 2.0.0` 下 20 题按预期全部失败（`0/20`、`errors=0`）；这是「没有免费通过题」的证明，不是能力分数。已入库的可核验结构回归证据见 [评测证据](evaluation/evidence/2026-12-10-structural-docker/README.md)。
 
 任务格式：
 

@@ -6,7 +6,8 @@
 > 口径下的判断，按当前严格定义不成立。此外 `repeat=1`、单模型（本地 `qwen3:8b`）、
 > Windows / Python 3.13.9 环境均不可复现。数字仅供追溯，权威口径见
 > [评测状态与已知限制](STATUS.md)，当前可核验产物见
-> [2026-12-09 结构回归证据](evidence/2026-12-09-structural-docker/README.md)。
+> [2026-12-10 结构回归证据](evidence/2026-12-10-structural-docker/README.md)
+> （`golden 2.0.0`、`0/20`；[2026-12-09 证据](evidence/2026-12-09-structural-docker/README.md) 已作废）。
 
 ## 问题
 

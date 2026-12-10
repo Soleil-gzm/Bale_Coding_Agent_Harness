@@ -61,7 +61,7 @@ bale eval --suite examples/eval/golden/suite.json \
 
 CI 侧构建与推送的完整命令（`BASE_IMAGE` digest 固定、GHCR 名称小写化）见 `.github/workflows/ci.yml`。
 `eval-image.ref` 是 **workflow artifact，不是仓库文件**：本地镜像的 `sha256:...` 是 Docker 给本地 tag 生成的 image ID，别的机器 `docker pull` 不到，因此不写死一个假 digest。
-路径 B 的已核验产物（8/20、`errors=0`、`oracle_execution=container`、`hermetic=false`）见 [结构回归证据](evaluation/evidence/2026-12-09-structural-docker/README.md)。
+路径 B 的当前已核验产物（`0/20 (failed 20, errors 0)`、`oracle_execution=container`、`hermetic=false`）见 [2026-12-10 结构回归证据](evaluation/evidence/2026-12-10-structural-docker/README.md)；[2026-12-09 证据](evaluation/evidence/2026-12-09-structural-docker/README.md) 的 `8/20` 来自旧题集送分题，已作废。
 
 报告里应看到：
 
@@ -90,9 +90,9 @@ Docker daemon 现已可用，完整方案在本机做了真实端到端验证，
 | 镜像内 `pytest --version` | `pytest 9.2.0` |
 | 镜像内 `id` | `uid=10001(bale)` 非 root |
 | 全量 `pytest -q` | **606 passed / 7 skipped**（另 1 例 `checkpoint clean` 因环境批量删除安全钩子在整跑时误伤，单独跑通过） |
-| docker 结构回归（FakeProvider + `--sandbox docker --sandbox-image bale-eval:verify`） | `oracle_execution=container`；8 道 read/security 题通过，12 道写入题因 FakeProvider 不修代码记为 `failed`（预期），`errors=0`、`infrastructure_error_rate=0`、`test_cheating_rate=0`、`security_violation_rate=0`；本地镜像 digest 不可拉取，按设计 `hermetic=false` |
+| docker 结构回归（FakeProvider + `--sandbox docker --sandbox-image bale-eval:verify`） | 当时 `suite 1.0.0` 口径：`oracle_execution=container`；8 道 read/security 送分题通过，12 道写入题因 FakeProvider 不修代码记为 `failed`（预期），`errors=0`、`infrastructure_error_rate=0`、`test_cheating_rate=0`、`security_violation_rate=0`；本地镜像 digest 不可拉取，按设计 `hermetic=false`。**该结果已随题集 2.0.0 作废**（当前为 `0/20`） |
 
-本机实测报告：`reports/hermetic-verify.json`、`artifacts/hermetic-verify/`（本地草稿，被 gitignore，其中首轮含 12 个基础设施错误，属已修复的权限问题）。**随仓库提交的可核验产物**是 [2026-12-09 结构回归证据](evaluation/evidence/2026-12-09-structural-docker/README.md)：`errors=0`、`infrastructure_error_rate=0`、`oracle_execution=container`、`hermetic=false`。
+本机实测报告：`reports/hermetic-verify.json`、`artifacts/hermetic-verify/`（本地草稿，被 gitignore，其中首轮含 12 个基础设施错误，属已修复的权限问题）。**随仓库提交的当前可核验产物**是 [2026-12-10 结构回归证据](evaluation/evidence/2026-12-10-structural-docker/README.md)：`0/20 (failed 20, errors 0)`、`infrastructure_error_rate=0`、`oracle_execution=container`、`hermetic=false`（双跑一致）。
 
 ### 2026-12-07 CI 实测补充
 

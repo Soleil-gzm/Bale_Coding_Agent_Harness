@@ -13,10 +13,10 @@ Bale Coding Agent Harness 是一个面向 Coding Agent 运行时的项目，目�
 | ReAct 循环、ToolRegistry 治理（参数校验/审批/幂等/超时/错误归一）、内置工具集 | 某个模型在 Bale 上的通过率或排名 |
 | CLI/HTTP 双入口、SSE、Session 恢复、ShadowGit 快照与 `bale undo` | `12/20 → 15/20 improved` 这类改进结论（历史口径已作废） |
 | Local/Docker 双沙箱、容器内 oracle 判定、MCP 适配 | 跨机器逐字节复现（除非使用 CI 产出的可拉取 digest） |
-| 633 个测试（含判定负例与演示脚本冒烟测试）、CI 的 lint/test/结构回归三 job、JSONL Trace 与运行报告 | 评测结论可外推到真实 Runtime（评测装配与 CLI/HTTP 不一致） |
+| 655 个测试（648 passed / 7 skipped，含判定负例与演示脚本冒烟测试）、CI 的 lint/test/结构回归三 job、JSONL Trace 与运行报告 | 评测结论可外推到真实 Runtime（评测装配与 CLI/HTTP 不一致） |
 | F2P/P2P、integrity、五元组指纹、不可比即拒绝等**评测机制** | 抗注入能力（`security_violation_rate` 结构性恒为 0） |
 
-**当前唯一可核验的评测产物**是一份如实标注 `hermetic=false` 的[结构回归证据](docs/evaluation/evidence/2026-12-09-structural-docker/README.md)：`8/20`、`errors=0`、`infrastructure_error_rate=0`，它证明流水线契约未坏，**不是能力分数**。仓库里没有重新冻结的官方 baseline，也没有可拉取的 `eval-image.ref`（该引用由 CI 以 artifact 形式产出，本地镜像 digest 不可被他人拉取）。
+**当前唯一可核验的评测产物**是一份如实标注 `hermetic=false` 的[结构回归证据](docs/evaluation/evidence/2026-12-10-structural-docker/README.md)：`0/20 (failed 20, errors 0)`、`infrastructure_error_rate=0`。它证明流水线契约未坏、且题集里**没有任何免费通过题**，但**不是能力分数**——该运行用的是不读文件、不修代码的脚本化 FakeProvider。仓库里没有重新冻结的官方 baseline，也没有可拉取的 `eval-image.ref`（该引用由 CI 以 artifact 形式产出，本地镜像 digest 不可被他人拉取）。旧的 `8/20` 证据（8 分全部来自送分题）已标记历史作废。
 
 完整的已知问题清单、重冻前置条件与「被追问时怎么答」见[评测状态与已知限制](docs/evaluation/STATUS.md)；无需 API Key 的演示路径见[离线演示](docs/demo.md)。
 
@@ -31,7 +31,7 @@ Bale Coding Agent Harness 是一个面向 Coding Agent 运行时的项目，目�
 - [安全模型](docs/security.md)：工作区、审批、执行、MCP 与 HTTP 的信任边界。
 - [评测指南](docs/evaluation/README.md)：任务格式、报告字段与证据边界。
 - [评测状态与已知限制](docs/evaluation/STATUS.md)：**当前能证明什么、已知问题清单与追问速答**。
-- [可核验评测证据](docs/evaluation/evidence/2026-12-09-structural-docker/README.md)：结构回归报告与复现命令。
+- [可核验评测证据](docs/evaluation/evidence/2026-12-10-structural-docker/README.md)：结构回归报告与复现命令。
 
 ## 当前功能
 
@@ -146,7 +146,7 @@ Bale Coding Agent Harness 是一个面向 Coding Agent 运行时的项目，目�
 - Checkpoint 目录已可持久化，支持 `bale undo` 恢复以及 `bale checkpoint list/clean` 浏览与清理，但依赖本机 `git`。
 - Trace 为本地追加 JSONL，可选用 `BALE_TRACE_MAX_BYTES` 按大小轮转，无采样或远程导出；`estimated_cost` 只是按配置费率的估算，不代表 Provider 账单。
 - 运行报告是只读投影，CLI 可输出 Markdown 或 HTML（`--format html`），HTTP（`GET /v1/runs/{run_id}/report`）只提供 Markdown；不调用模型、不执行工具，也不包含 PDF 导出。
-- 检索默认是无第三方依赖的 BM25 词法排序（Python 按顶层定义切块，其余按行窗口），可选叠加 OpenAI 兼容 embedding 的向量召回与按文件签名的增量索引；向量端点不可用时会退回 BM25。评测只执行固定 JSON 任务与文件级/oracle 断言，可选用 Docker 沙箱执行任务命令，不包含自动生成任务或模型评分；判定真源（`expected_ids` / `exit_code`）已修复，但 8 道 read/security 题仍不做有效判定，**当前不提供能力分数**，详见[评测状态与已知限制](docs/evaluation/STATUS.md)。
+- 检索默认是无第三方依赖的 BM25 词法排序（Python 按顶层定义切块，其余按行窗口），可选叠加 OpenAI 兼容 embedding 的向量召回与按文件签名的增量索引；向量端点不可用时会退回 BM25。评测只执行固定 JSON 任务与确定性断言（pytest F2P/P2P/hidden、结构化答案、安全三态），可选用 Docker 沙箱执行任务命令，不包含自动生成任务或模型评分；判定真源（`expected_ids` / `exit_code`）与题集有效性已修复，20 题均无免费通过题，但**当前不提供能力分数**（唯一入库的运行是 FakeProvider 结构回归），详见[评测状态与已知限制](docs/evaluation/STATUS.md)。
 - MCP 支持 stdio、streamable HTTP 与 SSE transport；`bale run` 每次重建会话，`bale chat` 与 HTTP 入口在各自生命周期内复用一个会话，不包含工具缓存、工具级审批界面或跨进程会话复用。HTTP/SSE 只使用配置的 `url` 与 `headers`，不提供重连或服务发现。`read_only` 是调用方声明，不代表服务器已被隔离。
 - HTTP 接口提供 Bearer 认证（多 Key + `read`/`write` scope）、内存限流、SQLite Session、HTTP 审批、JSONL 审计、Markdown 报告端点、`run_id` 指定与协作式取消；没有 TLS、多副本共享状态或按工具/路径的 ACL，`approve_writes=true` 只应由可信调用方使用。
 - 自动检索按用户消息在每次 Turn 注入有限片段，不感知对话历史，也不保证召回完整；检索异常时静默跳过，不阻断 Turn。

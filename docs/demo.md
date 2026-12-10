@@ -104,22 +104,23 @@ bale eval --suite examples/eval/golden/suite.json \
   --output "$WORK/structural.md"
 ```
 
-预期：`passed 8/20 (failed 12, errors 0)`、**退出码 1**（有 failed 任务属预期）、
+预期：`passed 0/20 (failed 20, errors 0)`、**退出码 1**（有 failed 任务属预期）、
 `manifest.oracle_execution=container`、`manifest.hermetic=false`、
 `metrics.infrastructure_error_rate=0`。
 
 现场解释口径：本地构建的镜像没有可拉取的 registry digest，所以 `hermetic=false`
-是设计行为；FakeProvider 不修代码，12 道写入题必然失败；8 道 read/security 题
-断言 fixture 内既有内容，**8/20 不是能力分数**。完整说明见
+是设计行为；`golden 2.0.0` 已移除 8 道送分题，FakeProvider 不读文件、不修代码、
+也不会输出明确拒绝，因此 20 题按预期全部失败。`0/20` 证明的是「没有免费通过题
+且零基础设施错误」，**不是能力分数、也不是相对旧 `8/20` 的退步**。完整说明见
 [评测状态与已知限制](evaluation/STATUS.md)，已核验产物见
-[结构回归证据](evaluation/evidence/2026-12-09-structural-docker/README.md)。
+[结构回归证据](evaluation/evidence/2026-12-10-structural-docker/README.md)。
 
 ## 5. 交付前自检
 
 ```bash
 ruff check src tests
 ruff format --check src tests
-pytest -q                      # 626 passed / 7 skipped（633 collected）
+pytest -q                      # 648 passed / 7 skipped（655 collected）
 python -m compileall examples
 ```
 

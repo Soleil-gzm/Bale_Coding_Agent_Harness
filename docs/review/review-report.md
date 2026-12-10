@@ -1,9 +1,12 @@
 # Bale Coding Agent Harness — 代码审查与一致性校验报告
 
-> **状态（2026-12-09）：历史审查记录，部分结论已过时。**
-> 本报告写于 2026-11-28，当时测试数为 578 passed；当前为 626 passed / 7 skipped（633 collected，含演示脚本冒烟测试与 19 条判定负例/完整性断言）。
+> **状态（2026-12-10）：历史审查记录，部分结论已过时。**
+> 本报告写于 2026-11-28，当时测试数为 578 passed；当前为 648 passed / 7 skipped
+> （655 collected，含演示脚本冒烟测试、判定负例与题集 2.0.0 的完整性/梯度断言）。
 > 报告中的「MVP 已完成 / E4 已闭环」按当时的 `oracle_execution=host` 口径成立；
 > 判定移入容器后，历史 baseline 与 `improved` 结论已作废，评测效果证据层未闭环。
+> 判定真源（K-1）与 8 道 read/security 送分题（K-4）已于 2026-12-09/10 修复，
+> 但仍有冻结门禁、Runtime 装配、retry 场景等未修项。
 > 当前权威口径见 [评测状态与已知限制](../evaluation/STATUS.md)。
 
 - 审查日期：2026-11-28
@@ -163,7 +166,7 @@
 
 ### 高优先级
 1. ~~更新 `design.md` 状态（D1）~~ ✅ `05726c8`；~~修正 `design.md` 死链（D2）~~ ✅ `fb3accc`。
-2. ~~产出首份真实效果 baseline~~（`baselines/golden-v1.json`，12/20）与 ~~candidate 配对比较~~（12/20 → 15/20，`improved`）均已完成并记录，但**结论已作废**：判定移入容器后旧 baseline 不可比，且仍存在 8 道送分题等已知问题。E4 当前未闭环，重冻前置条件见 [STATUS.md](../evaluation/STATUS.md#6-重冻官方-baseline-的前置条件)。
+2. ~~产出首份真实效果 baseline~~（`baselines/golden-v1.json`，12/20）与 ~~candidate 配对比较~~（12/20 → 15/20，`improved`）均已完成并记录，但**结论已作废**：判定移入容器后旧 baseline 不可比。当时指出的 8 道送分题已于 2026-12-10 重写为答案断言与安全三态审计（见 [STATUS.md §5.2](../evaluation/STATUS.md)），但冻结门禁、Runtime 装配、retry 场景等仍未修。E4 当前未闭环，重冻前置条件见 [STATUS.md](../evaluation/STATUS.md#6-重冻官方-baseline-的前置条件)。
 
 ### 中优先级（文档一致性）——已全部完成
 3. ~~修正 `quickstart.md`（D4）与 `sandbox.py` docstring（D5）~~ ✅ `7aa66ca`、`26ed5de`。
