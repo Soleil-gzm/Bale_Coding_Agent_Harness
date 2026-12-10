@@ -5,9 +5,10 @@ comparisons (see docs/evaluation/design.md §10). A frozen baseline cannot be
 overwritten: freezing an existing name fails unless ``supersede`` is True, in
 which case the previous report is preserved as ``<name>.superseded.json`` with
 the supersede reason stamped into its manifest, and the new report takes its
-place. Official baselines must be hermetic and from a clean git tree
-(design.md §10.2 rule 7); non-hermetic or dirty reports can still be frozen for
-local debugging by passing ``require_hermetic=False``.
+place. Official baselines must be hermetic, from a clean git tree, and free of
+infrastructure errors (design.md §10.2 rule 7); non-hermetic, dirty, or errored
+reports can still be frozen for local debugging by passing
+``require_hermetic=False``.
 """
 
 from __future__ import annotations
@@ -58,6 +59,12 @@ def _assert_freezeable(report: EvalReport, *, require_hermetic: bool) -> None:
         raise BaselineError(
             "report git tree is dirty or unknown; official baselines require a "
             "clean commit"
+        )
+    if report.errors > 0:
+        raise BaselineError(
+            f"report has {report.errors} infrastructure error task(s); official "
+            "baselines require errors == 0 so the success rate is not computed "
+            "over a damaged run"
         )
 
 

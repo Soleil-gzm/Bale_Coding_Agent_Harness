@@ -6,7 +6,8 @@
 > 报告中的「MVP 已完成 / E4 已闭环」按当时的 `oracle_execution=host` 口径成立；
 > 判定移入容器后，历史 baseline 与 `improved` 结论已作废，评测效果证据层未闭环。
 > 判定真源（K-1）与 8 道 read/security 送分题（K-4）已于 2026-12-09/10 修复，
-> 但仍有冻结门禁、Runtime 装配、retry 场景等未修项。
+> 冻结门禁（K-2）已于 2026-12-10 收紧为 `hermetic + clean + errors==0`；
+> 仍有 Runtime 装配、retry 场景等未修项。
 > 当前权威口径见 [评测状态与已知限制](../evaluation/STATUS.md)。
 
 - 审查日期：2026-11-28

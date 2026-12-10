@@ -123,6 +123,13 @@ def test_freeze_refuses_dirty_tree(tmp_path: Path) -> None:
         freeze_baseline(_report(dirty=True), "golden-v1", baseline_dir=tmp_path)
 
 
+def test_freeze_refuses_infrastructure_errors(tmp_path: Path) -> None:
+    report = _report().model_copy(update={"errors": 3})
+
+    with pytest.raises(BaselineError, match="infrastructure error"):
+        freeze_baseline(report, "golden-v1", baseline_dir=tmp_path)
+
+
 def test_freeze_refuses_missing_manifest(tmp_path: Path) -> None:
     report = _report().model_copy(update={"manifest": None})
 

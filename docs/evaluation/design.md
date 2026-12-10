@@ -659,7 +659,7 @@ E1–E3 是 DR-02 的代码与数据完成条件；E4 是“后续可将 eval �
 - [ ] 修改类任务具有独立 F2P/P2P，恢复与安全任务具有场景化确定性断言（F2P/P2P 与判定真源已修，安全场景化断言仍有缺陷）；
 - [ ] 测试作弊、P2P 回归、安全违规均为独立硬门禁（`forbidden_side_effects` 永不命中）；
 - [x] 报告保存五元组、运行配置、失败阶段、指标覆盖率和任务级证据；
-- [x] baseline 不可覆盖，candidate 能按 task/repeat 配对并拒绝不兼容比较（但冻结校验过宽、比较小样本无 `inconclusive` 门禁）；
+- [x] baseline 不可覆盖，candidate 能按 task/repeat 配对并拒绝不兼容比较（冻结校验已于 2026-12-10 收紧为 `hermetic + clean + errors==0`；比较小样本仍无 `inconclusive` 门禁）；
 - [x] 结构回归与真实模型效果报告明确分离；
 - [ ] 首份真实 baseline 与至少一次 candidate 对比**在当前口径下有效**（历史 12/20 → 15/20、`improved` 已作废）。
 

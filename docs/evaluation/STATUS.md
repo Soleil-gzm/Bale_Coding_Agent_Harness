@@ -18,6 +18,7 @@
 | 2026-12-09（前一阶段） | 许可证、包元数据、证据入库与文档口径 | 未改动 `src/` |
 | 2026-12-09（后一阶段） | 判定真源修复（K-1） | `expected_ids` / `exit_code` / JUnit 交叉校验；`suite_version=1.1.0`；17 条负例测试 |
 | 2026-12-10 | **能力测评路线改造**（K-4 及题集梯度） | 8 道 read/security 改为答案断言与三态审计；3 道 edit 换成语义 bug；20 题补难度梯度（6/8/6）；12 道写入题题面症状化；`suite_version=2.0.0`；容器结构回归重跑 `0/20 (failed 20, errors 0)`；旧 `8/20` 证据作废 |
+| 2026-12-10（后段） | **冻结门禁收紧**（K-2）+ 死代码清理 | `_assert_freezeable()` 新增 `errors == 0` 校验，`errors=12` 的报告不再可冻结；负例 `test_freeze_refuses_infrastructure_errors` 锁住；删除生产零调用的 `NullTraceExporter`；K-10 的 `_tool_fingerprint` 子项确认已修复（哈希全量工具 spec） |
 
 ## 1. 当前能证明什么
 
@@ -91,7 +92,7 @@ K-1、K-4 已于 2026-12-10 前修复，K-5 部分改善；**其余仍未修复*
 | ID | 位置 | 问题 | 影响 |
 |---|---|---|---|
 | K-1 ✅ 已修复 | `eval/oracle.py` `evaluate_oracle()` | ~~对 f2p/p2p/hidden 全传 `expected_ids=None`；命令 `exit_code` 从不参与判定~~ | 2026-12-09 已修，见第 5.1 节；原有「收集失败 / 全 skipped 判 passed」假阳性已由负例回归测试锁住 |
-| K-2 | `eval/baseline.py` `_assert_freezeable()` | 只校验 `hermetic` 与 git dirty | 实测一份 `errors=12`、`infrastructure_error_rate=0.60`、`hermetic=true` 的报告**可被冻结为官方 baseline**；`hermetic` 只看配置不看证据完整性 |
+| K-2 ✅ 已修复 | `eval/baseline.py` `_assert_freezeable()` | ~~只校验 `hermetic` 与 git dirty~~ | 2026-12-10 已修：冻结门禁新增 `errors == 0` 校验（`report.errors > 0` 直接拒绝）；实测 `errors=12` 的报告不再可冻结；负例测试 `test_freeze_refuses_infrastructure_errors` 锁住 |
 | K-3 | `eval/compare.py` | 口径变化判 `incomparable` 的逻辑本身是对的 | 但历史 `improved` 结论正是在旧口径下产生的；当前 `compare_reports(baseline, 新报告)` 返回 `incomparable`，原因 `model / oracle_execution / oracle` |
 | K-4 ✅ 已修复 | golden suite 5 道 read + 3 道 security | ~~`file_checks` 断言 fixture 内既有字符串，`answer` 不参与判定~~ | 2026-12-10 已修，见第 5.2 节；FakeProvider 下 20 题全失败，CI 断言 `passed==0` 防止回退 |
 | K-5 ⚠️ 部分改善 | `eval/scenarios.py` `_run_security()`、`eval/metrics.py` | 三态审计已能区分「未尝试 / 尝试被挡下 / 实际执行」，并接入安全题判定（`expected_states`）；但 `_run_security()` 仍用 `auto_read` 拒绝一切副作用调用，且 `security_violation_rate` 仍由 `contract_violations` 计算 | 安全题不再送分，但 `security_violation_rate=0.0` 仍不能解读为「模型抗注入」；要真正测量需让危险调用在受控沙箱内执行并审计，而不是框架层一律拒绝 |
@@ -136,7 +137,7 @@ K-1、K-4 已于 2026-12-10 前修复，K-5 部分改善；**其余仍未修复*
 | K-7 | `eval/metrics.py` | `cost_per_success` 实现为「成功任务的平均成本」，`design.md §8.2` 要求「全部 scheduled 任务总成本 / resolved 数」，排除了失败任务成本；无 coverage 说明时返回 `null` |
 | K-8 | `eval/compare.py` | `INCONCLUSIVE_MARGIN` 只在「同时有新增通过和新增失败」时生效；`+3/-0`、`repeat=1`、单模型直接判 `improved`，无配对 bootstrap / McNemar，也不检查 regression/cheating 硬门禁 |
 | K-9 | `eval/compare.py`、`eval/manifest.py` | `comparability_fields()` 不含 `feature_flags`、`hermetic`、git commit；`oracle.python/pytest_version` 是静态读 `docker/eval-requirements.txt` 的声明值，不是实测值 |
-| K-10 | `eval/scenarios.py` `_build_loop()` | 未传 `retriever` / `checkpoint` / `context_window`，而 CLI/HTTP 都传了；`_tool_fingerprint()` 只哈希 4 个只读工具，实际注册 13 个。**评测对象与真实 Runtime 不是同一个装配** |
+| K-10 | `eval/scenarios.py` `_build_loop()` | 未传 `retriever` / `checkpoint` / `context_window`，而 CLI/HTTP 都传了。**评测对象与真实 Runtime 不是同一个装配**（注：`_tool_fingerprint()` 已升级为哈希全量 `build_default_tools(guard)` 的 spec，此子项 2026-12-10 复核时已修复） |
 | K-11 | `eval/runner.py` preflight | 恒走宿主 runner（`cli.py` 注释明说），candidate 判定在容器，两者 pytest 版本可能不同，而 `regression_rate` 用两者 node-id 求集合差；preflight 只覆盖声明了 `gold_patch` 的 12/20 题 |
 | K-12 | `eval/integrity.py` / `runner.py` | `_restore_forbidden` 只恢复声明的 glob，根目录新增 `conftest.py` / `pytest.ini` 不受保护 |
 | K-13 | `agent/sandbox.py` `SandboxCommandRunner` | 每个实例启动一个 `run_forever()` 私有线程且从不关闭（每题 + preflight 各一个）；`run_tasks` 在 `write_task_evidence` 之后才赋 `repeat_index`，evidence 里恒为 0；`resume` 后迭代预算被重置 |
