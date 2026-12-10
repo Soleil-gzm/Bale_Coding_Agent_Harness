@@ -209,11 +209,18 @@ jobs:
           assert summary1 == summary2, (
               f"non-deterministic structural run: {summary1} vs {summary2}"
           )
-          # FakeProvider 不会修代码；干净的运行仍有模型失败，
-          # 但绝不能出现基础设施错误。
-          assert summary1[1] > 0, "expected model failures under fake provider"
+          # golden 2.0.0 移除了 8 道 file_checks 送分题：FakeProvider 不读文件、
+          # 不改代码、也不会输出拒绝语，因此 20 题必须全部失败。任何 passed 都
+          # 意味着判定链被绕过，或题集里又出现了免费通过题。
+          assert summary1[0] == 0, (
+              f"unexpected passes under fake provider: {summary1[0]}"
+          )
+          assert summary1[1] == 20, (
+              f"expected 20 model failures under fake provider, got {summary1[1]}"
+          )
+          assert summary1[2] == 20, f"unexpected task total: {summary1[2]}"
           print(
               f"structural regression OK: {summary1[0]} passed, "
-              f"{summary1[1]} failed, 0 errors (deterministic, hermetic docker)"
+              f"{summary1[1]} failed, 0 errors (deterministic, container oracle)"
           )
           PY
