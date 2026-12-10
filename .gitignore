@@ -41,3 +41,10 @@ eval-image.ref
 .workbuddy/
 .bale-demo/
 .bale/
+
+# Internal development notes (kept locally, not published)
+docs/review/
+docs/evaluation/STATUS.md
+docs/evaluation/20261128-*.md
+docs/evaluation/evidence/2026-12-09-*/
+docs/eval-hermetic-oracle-plan.md

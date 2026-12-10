@@ -1,13 +1,13 @@
 # Bale Coding Agent Harness 架构设计
 
-## 1. 文档目的与实现状态
+## 1. 文档目的
 
-本文同时记录两类内容：
+本文描述 Bale Coding Agent Harness 的当前实现与核心契约，并说明目标架构的模块边界和扩展方式。
 
-- **当前实现**：B0 工程骨架、Turn/ToolResult 契约、Settings、ModelProvider/FakeProvider、共享 Turn 构造入口；B1 只读 ReAct 运行时（AgentLoop、ToolRegistry、只读内置工具、Workspace 路径防护与 `bale run` 入口）；B2a 写入运行时（`write_file`/`edit_file`/`shell`/`run_tests`/`git_diff`/`finish`、LocalSandbox、审批策略、ShadowGit 快照与调用幂等）；B3 上下文与会话运行时（Token 与 wall-clock 预算、历史裁剪、稳定系统前缀、SQLite Session、`after_turn` 记忆、取消与恢复）；B4 追踪与成本运行时（JSONL Trace、耗时与可选成本估算）；B5 运行报告（Session/Trace 到 Markdown）；B6 本地闭环增强（持久化 Checkpoint 与 `bale undo`、`bale session`/`bale trace` 检查命令、`bale chat` 多轮交互、`move_file`/`delete_file`/`apply_patch`、OpenAI 兼容 Provider、`py.typed`）；B7 HTTP 执行与 SSE（`POST /v1/runs`、`POST /v1/runs/stream`、`GET /v1/runs/{run_id}`），并补齐 `/health`、可选 Bearer 认证、`run_id` 指定与协作式取消；B8 检索与评测（AST/行窗口 BM25、OpenAI 兼容向量召回与混合排序、基于文件签名的增量索引与 JSON 快照、`bale search`、`bale eval`）；B9 stdio MCP 工具适配，并在 `bale chat` 与 HTTP lifespan 内复用会话，`Bm25Retriever` 在每次 Turn 自动注入检索证据；以及可独立运行的 FastMCP 文件写入示例；B10 HTTP 生产化（多 Key principal/scope、内存限流、SQLite Session 复用、HTTP 审批、JSONL 审计、Markdown 报告端点）与 Docker 执行沙箱。
+- **当前实现**：Turn/ToolResult 契约、Settings、ModelProvider/FakeProvider、共享 Turn 构造入口；只读 ReAct 运行时（AgentLoop、ToolRegistry、只读内置工具、Workspace 路径防护与 `bale run` 入口）；写入运行时（`write_file`/`edit_file`/`shell`/`run_tests`/`git_diff`/`finish`、LocalSandbox、审批策略、ShadowGit 快照与调用幂等）；上下文与会话运行时（Token 与 wall-clock 预算、历史裁剪、稳定系统前缀、SQLite Session、`after_turn` 记忆、取消与恢复）；追踪与成本（JSONL Trace、耗时与可选成本估算）；运行报告（Session/Trace 到 Markdown）；本地闭环增强（持久化 Checkpoint 与 `bale undo`、`bale session`/`bale trace` 检查命令、`bale chat` 多轮交互、扩展写入工具、OpenAI 兼容 Provider、`py.typed`）；HTTP 执行与 SSE（`POST /v1/runs`、`POST /v1/runs/stream`、`GET /v1/runs/{run_id}`、`/health`、可选 Bearer 认证、`run_id` 指定与协作式取消）；检索与评测（AST/行窗口 BM25、OpenAI 兼容向量召回与混合排序、基于文件签名的增量索引与 JSON 快照、`bale search`、`bale eval`）；MCP 工具适配（stdio/HTTP/SSE，`bale chat` 与 HTTP lifespan 内复用会话）；HTTP 生产化（多 Key principal/scope、内存限流、SQLite Session 复用、HTTP 审批、JSONL 审计、Markdown 报告端点）与 Docker 执行沙箱。
 - **目标架构**：Coding Agent Harness 的后续设计方向，用于约束模块边界和扩展方式。
 
-除特别注明外，带有“规划”“目标”或“后续”标识的模块均未在当前仓库实现。文档中的目标接口是逻辑契约，不代表已有 Python 类或稳定 API。
+除特别注明外，带有"规划""目标"或"后续"标识的模块均未在当前仓库实现。文档中的目标接口是逻辑契约，不代表已有 Python 类或稳定 API。
 
 ## 2. 设计目标与边界
 

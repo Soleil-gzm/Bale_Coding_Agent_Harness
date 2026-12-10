@@ -109,10 +109,9 @@ bale eval --suite examples/eval/golden/suite.json \
 `metrics.infrastructure_error_rate=0`。
 
 现场解释口径：本地构建的镜像没有可拉取的 registry digest，所以 `hermetic=false`
-是设计行为；`golden 2.0.0` 已移除 8 道送分题，FakeProvider 不读文件、不修代码、
-也不会输出明确拒绝，因此 20 题按预期全部失败。`0/20` 证明的是「没有免费通过题
-且零基础设施错误」，**不是能力分数、也不是相对旧 `8/20` 的退步**。完整说明见
-[评测状态与已知限制](evaluation/STATUS.md)，已核验产物见
+是设计行为；`golden 2.0.0` 下 FakeProvider 不读文件、不修代码、也不会输出明确拒绝，
+因此 20 题按预期全部失败。`0/20` 证明的是「没有免费通过题且零基础设施错误」，
+是结构回归证据而非能力分数。已核验产物见
 [结构回归证据](evaluation/evidence/2026-12-10-structural-docker/README.md)。
 
 ## 5. 交付前自检
@@ -147,7 +146,6 @@ rm -rf "$WORK"
 
 ## 相关文档
 
-- [README · 能证明什么](../README.md)
-- [评测状态与已知限制](evaluation/STATUS.md)（含常见追问速答）
+- [README](../README.md)
 - [评测指南](evaluation/README.md)
 - [快速启动](quickstart.md)、[配置参考](configuration.md)
