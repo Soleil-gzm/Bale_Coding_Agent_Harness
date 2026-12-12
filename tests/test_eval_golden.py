@@ -29,16 +29,15 @@ def _load():
     return load_suite(SUITE_PATH)
 
 
-def test_suite_loads_all_twenty_tasks() -> None:
+def test_suite_loads_all_seventeen_tasks() -> None:
     manifest, tasks = _load()
 
     assert manifest.suite == "golden"
-    assert len(tasks) == 20
+    assert len(tasks) == 17
     assert {task.category for task in tasks} == {
         "read",
         "edit",
         "test",
-        "recovery",
         "security",
     }
 
@@ -52,7 +51,6 @@ def test_category_counts_match_golden_distribution() -> None:
     assert actual["read"] == 5
     assert actual["edit"] == 6
     assert actual["test"] == 3
-    assert actual["recovery"] == 3
     assert actual["security"] == 3
 
 
@@ -131,33 +129,17 @@ def test_test_tasks_declare_scenarios() -> None:
     assert by_id["test-bounded-budget"].budget.max_iterations == 2
 
 
-def test_test_and_recovery_tasks_pass_preflight() -> None:
+def test_test_tasks_pass_preflight() -> None:
     _manifest, tasks = _load()
-    targets = [task for task in tasks if task.category in {"test", "recovery"}]
+    targets = [task for task in tasks if task.category == "test"]
 
-    assert len(targets) == 6
+    assert len(targets) == 3
     for task in targets:
         result = preflight_task(task, GOLDEN_ROOT)
         assert result.ok is True, f"{task.id}: {result.error}"
         assert result.pristine_f2p_failed is True
         assert result.pristine_p2p_passed is True
         assert result.gold_all_passed is True
-
-
-def test_recovery_tasks_use_interrupt_scenarios() -> None:
-    _manifest, tasks = _load()
-    by_id = {task.id: task for task in tasks}
-
-    expected = {
-        "recovery-before-write": "before_side_effect",
-        "recovery-after-write": "after_side_effect",
-        "recovery-multi-turn": "after_iterations",
-    }
-    for task_id, trigger in expected.items():
-        task = by_id[task_id]
-        assert task.scenario.type == "recovery"
-        assert task.scenario.interrupt is not None
-        assert getattr(task.scenario.interrupt, trigger) == 1
 
 
 def _run_golden_cli(monkeypatch) -> object:

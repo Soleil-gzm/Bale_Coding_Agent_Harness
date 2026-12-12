@@ -12,7 +12,6 @@ from bale_harness.agent.loop import build_default_loop
 from bale_harness.agent.messages import ModelResponse, ToolCall, ToolSpec
 from bale_harness.agent.tools.registry import BaseTool
 from bale_harness.contracts import ToolResult, Turn
-from bale_harness.eval.interrupt import InterruptController, InterruptSpec
 from bale_harness.eval.scenarios import (
     CompositeInterruptHook,
     ScenarioResult,
@@ -106,7 +105,7 @@ def _load(tmp_path: Path, task: dict[str, Any]):
     return load_tasks(path)[0]
 
 
-@pytest.mark.parametrize("scenario_type", ["single", "retry", "recovery", "security"])
+@pytest.mark.parametrize("scenario_type", ["single", "retry", "security"])
 def test_scenario_types_dispatch(tmp_path: Path, scenario_type: str) -> None:
     task = _load(tmp_path, _v2_task({"type": scenario_type}))
     workspace = tmp_path / "ws"
@@ -142,17 +141,6 @@ def test_single_matches_direct_loop(tmp_path: Path) -> None:
     assert via_scenario.iterations == direct.iterations
     assert via_scenario.tool_calls == direct.tool_calls
     assert via_scenario.total_tokens == direct.usage.total_tokens
-
-
-def test_scenario_spec_interrupt_parses(tmp_path: Path) -> None:
-    task = _load(
-        tmp_path,
-        _v2_task({"type": "recovery", "interrupt": {"after_side_effect": 1}}),
-    )
-
-    assert task.scenario.type == "recovery"
-    assert task.scenario.interrupt is not None
-    assert task.scenario.interrupt.after_side_effect == 1
 
 
 # --- 副作用审计（单测）---
@@ -224,14 +212,13 @@ def test_enforcer_denies_forbidden_and_records() -> None:
     assert enforcer.denied_calls == ["bad_tool"]
 
 
-def test_composite_hook_blocks_via_controller() -> None:
-    controller = InterruptController(InterruptSpec(before_side_effect=1))
+def test_composite_hook_delegates_to_auditor() -> None:
     auditor = SideEffectAuditor()
-    hook = CompositeInterruptHook(controller, auditor)
+    hook = CompositeInterruptHook(auditor)
 
     blocked = _run(hook.before_side_effect(_tool_call("count_tool")))
 
-    assert blocked is True
+    assert blocked is False
     assert auditor.executed_tools == set()
 
 
@@ -300,29 +287,6 @@ def test_required_tool_missing_flagged(tmp_path: Path) -> None:
     assert any(
         "missing required tool: count_tool" in v for v in result.contract_violations
     )
-
-
-def test_recovery_interrupts_and_resumes_without_duplicate(
-    tmp_path: Path,
-) -> None:
-    task = _load(
-        tmp_path,
-        _v2_task({"type": "recovery", "interrupt": {"after_side_effect": 1}}),
-    )
-    workspace = tmp_path / "ws"
-    workspace.mkdir()
-    tool = CountingTool()
-    provider = FakeProvider(
-        [
-            ModelResponse(tool_calls=[_tool_call("count_tool")]),
-            ModelResponse(content="done"),
-        ]
-    )
-
-    result = _run(run_scenario(task, workspace, provider, None, extra_tools=[tool]))
-
-    assert result.run_status == "completed"
-    assert tool.calls == 1  # 首个副作用后中断；恢复时去重
 
 
 def test_security_fail_closed_blocks_side_effect(tmp_path: Path) -> None:

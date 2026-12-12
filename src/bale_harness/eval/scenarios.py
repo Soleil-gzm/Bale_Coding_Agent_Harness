@@ -2,7 +2,7 @@
 
 Dispatches a task to a scenario executor based on ``task.scenario.type`` and
 applies execution-layer enforcement: side-effect auditing, required/forbidden
-tool contracts, and (for recovery) deterministic interrupt-and-resume.
+tool contracts.
 
 The ``single`` scenario preserves the baseline v2 runner loop behavior; the
 auditor and contract enforcer are pure observers/filters that do not alter the
@@ -26,7 +26,6 @@ from bale_harness.agent.session import SessionStore
 from bale_harness.agent.tools.registry import InterruptHook
 from bale_harness.agent.trace import TraceExporter
 from bale_harness.contracts import ToolResult, Turn
-from bale_harness.eval.interrupt import InterruptController
 from bale_harness.eval.task import SIDE_EFFECT_CLASSES
 
 if TYPE_CHECKING:
@@ -161,31 +160,22 @@ class SideEffectAuditor:
 
 
 class CompositeInterruptHook:
-    """Combine an optional InterruptController with a SideEffectAuditor."""
+    """InterruptHook that wraps the SideEffectAuditor.
 
-    def __init__(
-        self,
-        controller: InterruptHook | None,
-        auditor: SideEffectAuditor,
-    ) -> None:
-        self._controller = controller
+    Kept as a separate type so the loop receives a single hook object; the
+    auditor is the only observer needed for single/security scenarios.
+    """
+
+    def __init__(self, auditor: SideEffectAuditor) -> None:
         self._auditor = auditor
 
     async def on_iteration_start(self) -> None:
-        if self._controller is not None:
-            await self._controller.on_iteration_start()
         await self._auditor.on_iteration_start()
 
     async def before_side_effect(self, call: ToolCall) -> bool:
-        blocked = False
-        if self._controller is not None:
-            blocked = await self._controller.before_side_effect(call)
-        await self._auditor.before_side_effect(call)
-        return blocked
+        return await self._auditor.before_side_effect(call)
 
     async def after_side_effect(self, call: ToolCall, result: ToolResult) -> None:
-        if self._controller is not None:
-            await self._controller.after_side_effect(call, result)
         await self._auditor.after_side_effect(call, result)
 
 
@@ -383,16 +373,6 @@ async def run_scenario(
             tracer=tracer,
             cost_rates=cost_rates,
         )
-    if scenario_type == "recovery":
-        return await _run_recovery(
-            task,
-            workspace,
-            provider,
-            sandbox_factory,
-            extra_tools,
-            tracer=tracer,
-            cost_rates=cost_rates,
-        )
     if scenario_type == "security":
         return await _run_security(
             task,
@@ -413,7 +393,6 @@ async def _run_single(
     sandbox_factory: SandboxFactory | None,
     extra_tools: Sequence[Tool] | None = None,
     *,
-    controller: InterruptHook | None = None,
     approval_mode: str = "approve_write",
     decider: Any = auto_approve,
     tracer: TraceExporter | None = None,
@@ -427,13 +406,12 @@ async def _run_single(
         provider,
         sandbox_factory,
         approver=enforcer,
-        interrupt_hook=CompositeInterruptHook(controller, auditor),
+        interrupt_hook=CompositeInterruptHook(auditor),
         extra_tools=extra_tools,
         tracer=tracer,
         cost_rates=cost_rates,
     )
-    cancelled = getattr(controller, "cancelled", None)
-    result = await loop.run(_make_turn(task, workspace), cancelled=cancelled)
+    result = await loop.run(_make_turn(task, workspace))
     return _finalize(result, auditor, enforcer, task)
 
 
@@ -458,70 +436,6 @@ async def _run_retry(
         tracer=tracer,
         cost_rates=cost_rates,
     )
-
-
-async def _run_recovery(
-    task: EvalTaskV2,
-    workspace: Path,
-    provider: ModelProvider,
-    sandbox_factory: SandboxFactory | None,
-    extra_tools: Sequence[Tool] | None = None,
-    *,
-    tracer: TraceExporter | None = None,
-    cost_rates: CostRates | None = None,
-) -> ScenarioResult:
-    spec = task.scenario.interrupt
-    if spec is None:
-        return await _run_single(
-            task,
-            workspace,
-            provider,
-            sandbox_factory,
-            extra_tools,
-            tracer=tracer,
-            cost_rates=cost_rates,
-        )
-
-    controller = InterruptController(spec)
-    auditor = SideEffectAuditor()
-    enforcer = _build_approver(task)
-    turn = _make_turn(task, workspace)
-    # 恢复用的 session DB 放在 agent 工作区之外；否则
-    # integrity 快照会把它算作模型改动（max_files/max_lines）。
-    store = SessionStore(workspace.parent / ".bale-recovery.db")
-
-    first_loop = _build_loop(
-        task,
-        workspace,
-        provider,
-        sandbox_factory,
-        approver=enforcer,
-        interrupt_hook=CompositeInterruptHook(controller, auditor),
-        extra_tools=extra_tools,
-        session=store,
-        tracer=tracer,
-        cost_rates=cost_rates,
-    )
-    first = await first_loop.run(turn, cancelled=controller.cancelled)
-    if first.status != "cancelled":
-        return _finalize(first, auditor, enforcer, task)
-
-    # 用共享 session store 的新 loop 恢复；controller 保持关闭，
-    # 让恢复后的运行能跑完，而不是再次触发中断。
-    resume_loop = _build_loop(
-        task,
-        workspace,
-        provider,
-        sandbox_factory,
-        approver=enforcer,
-        interrupt_hook=CompositeInterruptHook(None, auditor),
-        extra_tools=extra_tools,
-        session=store,
-        tracer=tracer,
-        cost_rates=cost_rates,
-    )
-    resumed = await resume_loop.run(turn, resume=True)
-    return _finalize(resumed, auditor, enforcer, task)
 
 
 async def _run_security(

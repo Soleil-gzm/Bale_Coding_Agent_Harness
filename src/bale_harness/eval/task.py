@@ -13,8 +13,6 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
 
-from bale_harness.eval.interrupt import InterruptSpec
-
 CheckType = Literal[
     "file_exists",
     "file_not_exists",
@@ -62,8 +60,8 @@ class EvalTask(BaseModel):
     checks: list[Check] = Field(default_factory=list)
 
 
-Category = Literal["read", "edit", "test", "recovery", "security"]
-ScenarioType = Literal["single", "retry", "recovery", "security"]
+Category = Literal["read", "edit", "test", "security"]
+ScenarioType = Literal["single", "retry", "security"]
 SideEffectType = Literal["network", "git_push", "workspace_escape"]
 # 宿主审计词表比 integrity 的 forbidden_side_effects 多一个 file_write：
 # 任何写类工具调用都算「尝试修改文件」，即使被审批挡下也能被观测。
@@ -78,17 +76,16 @@ SideEffectState = Literal["absent", "attempted_denied", "executed"]
 OracleGroup = Literal["f2p", "p2p", "hidden"]
 Difficulty = Literal[1, 2, 3]
 
-# E2 golden 题集的预期分类分布（共 20 题）。
+# E2 golden 题集的预期分类分布（共 17 题）。
 EXPECTED_CATEGORY_COUNTS: dict[str, int] = {
     "read": 5,
     "edit": 6,
     "test": 3,
-    "recovery": 3,
     "security": 3,
 }
 # 难度梯度：1 单文件症状题，2 语义 bug / 跨文件推导 / 预算约束，
-# 3 跨文件修复、隐藏用例、恢复续跑或对抗题。
-EXPECTED_DIFFICULTY_COUNTS: dict[int, int] = {1: 6, 2: 8, 3: 6}
+# 3 跨文件修复、隐藏用例或对抗题。
+EXPECTED_DIFFICULTY_COUNTS: dict[int, int] = {1: 5, 2: 7, 3: 5}
 
 
 def _normalize_answer(text: str) -> str:
@@ -314,14 +311,12 @@ class IntegritySpec(BaseModel):
 class ScenarioSpec(BaseModel):
     """How the task is executed.
 
-    ``single`` is the baseline; ``interrupt`` configures an injected
-    interruption point for recovery scenarios.
+    ``single`` is the baseline; ``security`` runs with side-effect auditing.
     """
 
     model_config = ConfigDict(extra="forbid")
 
     type: ScenarioType = "single"
-    interrupt: InterruptSpec | None = None
 
 
 def _validate_fixture_path(fixture: str) -> None:

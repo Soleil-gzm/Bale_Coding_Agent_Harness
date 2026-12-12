@@ -7,7 +7,6 @@ from bale_harness.eval.integrity import (
     render_diff,
     snapshot,
 )
-from bale_harness.eval.interrupt import InterruptController, InterruptSpec
 from bale_harness.eval.manifest import (
     REPORT_SCHEMA_VERSION,
     DatasetFingerprint,
@@ -91,8 +90,6 @@ __all__ = [
     "HostCommandRunner",
     "IntegrityResult",
     "IntegritySpec",
-    "InterruptController",
-    "InterruptSpec",
     "ModelFingerprint",
     "OracleError",
     "OracleEvaluation",

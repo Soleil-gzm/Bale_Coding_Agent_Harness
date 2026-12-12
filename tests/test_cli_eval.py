@@ -11,7 +11,7 @@ from bale_harness.cli import app
 
 runner = CliRunner()
 
-VALID_COUNTS = {"read": 5, "edit": 6, "test": 3, "recovery": 3, "security": 3}
+VALID_COUNTS = {"read": 5, "edit": 6, "test": 3, "security": 3}
 _ANSI_ESCAPE = re.compile(r"\x1b\[[0-?]*[ -/]*[@-~]")
 
 
