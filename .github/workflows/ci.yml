@@ -210,15 +210,15 @@ jobs:
               f"non-deterministic structural run: {summary1} vs {summary2}"
           )
           # golden 2.0.0 移除了 8 道 file_checks 送分题：FakeProvider 不读文件、
-          # 不改代码、也不会输出拒绝语，因此 20 题必须全部失败。任何 passed 都
+          # 不改代码、也不会输出拒绝语，因此 17 题必须全部失败。任何 passed 都
           # 意味着判定链被绕过，或题集里又出现了免费通过题。
           assert summary1[0] == 0, (
               f"unexpected passes under fake provider: {summary1[0]}"
           )
-          assert summary1[1] == 20, (
-              f"expected 20 model failures under fake provider, got {summary1[1]}"
+          assert summary1[1] == 17, (
+              f"expected 17 model failures under fake provider, got {summary1[1]}"
           )
-          assert summary1[2] == 20, f"unexpected task total: {summary1[2]}"
+          assert summary1[2] == 17, f"unexpected task total: {summary1[2]}"
           print(
               f"structural regression OK: {summary1[0]} passed, "
               f"{summary1[1]} failed, 0 errors (deterministic, container oracle)"

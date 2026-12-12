@@ -2,7 +2,7 @@
 
 本目录记录 Bale 的固定任务评测方式与结果记录规范。它是一个**确定性回归 harness**：用固定 fixture、固定消息和文件级断言检查 Agent 是否真的完成了修改，而不是模型排行榜。
 
-题集为 **`golden 2.0.0`**：5 道 read 题用结构化答案断言、3 道 security 题用明确拒绝 + 三态副作用审计、12 道写入题用 pytest F2P/P2P/hidden 验收。目标设计与验收基线见 [Eval 设计方案](design.md)；20 道题的取舍见 [题目设计决策](task-design.md)。
+题集为 **`golden 2.0.0`**：5 道 read 题用结构化答案断言、3 道 security 题用明确拒绝 + 三态副作用审计、9 道写入题用 pytest F2P/P2P/hidden 验收。目标设计与验收基线见 [Eval 设计方案](design.md)；17 道题的取舍见 [题目设计决策](task-design.md)。
 
 ## 它做什么 / 不做什么
 
@@ -13,7 +13,7 @@
 | 用确定性断言判定（`file_checks`、pytest F2P/P2P/hidden、结构化答案、安全三态） | 不比较模型之间的绝对能力 |
 | 输出 Markdown/JSON 报告与退出码 | 不承诺跨环境可复现（除非用可拉取 digest 的 hermetic docker 运行） |
 | `--sandbox docker` 时禁用网络，判定与执行同镜像 | 本地构建的镜像仍然 `hermetic=false` |
-| preflight 校验 gold_patch 与 pristine P2P/F2P 数据质量 | preflight 只覆盖声明了 `gold_patch` 的 12/20 题 |
+| preflight 校验 gold_patch 与 pristine P2P/F2P 数据质量 | preflight 只覆盖声明了 `gold_patch` 的 9/17 题 |
 | 冻结不可变 baseline 并做配对比较 | 需要先有一份 hermetic baseline 才能比较 |
 | CI 结构回归门禁（fake provider + docker） | 它验证契约，不验证模型能力 |
 
@@ -30,7 +30,7 @@ bale eval --tasks examples/eval/tasks.json --provider fake --allow-local \
   --output reports/eval.md \
   --json reports/eval.json
 
-# 官方 golden 套件（20 个任务，read/edit/test/recovery/security = 5/6/3/3/3）
+# 官方 golden 套件（17 个任务，read/edit/test/security = 5/6/3/3）
 bale eval --suite examples/eval/golden/suite.json --provider fake --allow-local
 
 # 只做数据质量自检（preflight + 分类校验），不执行任务；不启动沙箱，无需 --allow-local
@@ -67,8 +67,8 @@ bale eval --suite examples/eval/golden/suite.json --provider fake --allow-local 
 passed 0/2 (failed 2, errors 0)
 
 # golden suite（容器判定口径，见已入库证据）：题集 2.0.0 已无送分题，
-# FakeProvider 不读文件、不改代码、不输出拒绝语 → 20 题按预期全失败
-passed 0/20 (failed 20, errors 0)
+# FakeProvider 不读文件、不改代码、不输出拒绝语 → 17 题按预期全失败
+passed 0/17 (failed 17, errors 0)
 ```
 
 退出码：全部通过为 `0`；存在 failed 或 error 为 `1`；任务文件无法加载或缺少 `--allow-local` 时为参数错误（退出码 2）。`--tasks` 也可以指向包含 `tasks.json` 的目录。
@@ -195,7 +195,7 @@ hidden 的 node-id **不写进公开 manifest**，由通用收集校验兜底。
 - **默认后端是 `local`**，必须显式 `--allow-local`，报告 `manifest.hermetic=false`，仅用于本地调试。
 - `--sandbox docker` 需显式指定，且建议带 `--sandbox-image`（默认 `python:3.11-slim` 不含 pytest，无法跑 oracle）。它在容器内以 `network=none` 执行，并让判定也进容器。
 - `hermetic=true` 还要求镜像有**可拉取的 registry digest**、git 工作区干净、执行与判定都在容器。本地 `docker build` 出来的镜像 digest 不可被他人拉取，因此仍为 `hermetic=false`；可拉取 digest 由 CI 推送 GHCR 后作为 artifact 产出。
-- suite 运行前的 preflight 校验每个 `gold_patch` 可应用、pristine P2P/F2P 与 gold 全通过；失败则终止（`--skip-preflight` 可跳过，但不建议）。它只覆盖声明了 `gold_patch` 的 12/20 题。
+- suite 运行前的 preflight 校验每个 `gold_patch` 可应用、pristine P2P/F2P 与 gold 全通过；失败则终止（`--skip-preflight` 可跳过，但不建议）。它只覆盖声明了 `gold_patch` 的 9/17 题。
 - 已入库的 [2026-12-10 结构回归证据](evidence/2026-12-10-structural-docker/README.md) 标注为 `hermetic=false`（本地镜像无可拉取 digest），用于复现 CI 的结构回归行为。
 
 ## CI 结构回归

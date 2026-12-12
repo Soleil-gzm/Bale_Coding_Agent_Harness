@@ -1,14 +1,14 @@
 # Bale Harness Eval 设计方案
 
 - 日期：2026-11-26
-- 状态：E1–E3 机制层已落地（Schema v2、F2P/P2P/hidden 判定、五元组指纹）。baseline 冻结与配对比较机制（`--freeze-baseline` / `--supersede-baseline` / `--compare-to` / `--treatment`）已按需精简移除。
+- 状态：E1–E3 机制层已落地（Schema v2、F2P/P2P/hidden 判定、五元组指纹）。baseline 冻结、配对比较、恢复端到端评测已按需精简移除。
 - 关联整改：DR-02，并为后续运行时修复提供可比较的效果证据
 - 方法论来源：Eval 方法论（外部参考文档，未随本仓库分发）
 - 当前使用说明：[评测指南](README.md)
 
 ## 1. 设计结论
 
-保留原设计的 **20 个 Golden Tasks 及其 5/6/3/3/3 分类**，但不直接在现有 runner 上堆任务数量。先把 eval 从“单次文件断言脚本”升级为“不可作弊、可复现、可归因、可对比”的回归系统，再建立首份效果 baseline。
+保留原设计的 **17 个 Golden Tasks 及其 5/6/3/3 分类**，但不直接在现有 runner 上堆任务数量。先把 eval 从"单次文件断言脚本"升级为"不可作弊、可复现、可归因"的回归系统，再建立首份效果 baseline。
 
 本方案区分两种评测，二者不得混用结论：
 
