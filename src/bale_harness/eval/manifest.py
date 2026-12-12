@@ -114,7 +114,6 @@ class EvalManifest(BaseModel):
     run_id: str
     created_at: str
     task_count: int = Field(ge=0)
-    repeat: int = Field(default=1, ge=1)
     git: GitFingerprint = Field(default_factory=GitFingerprint)
     model: ModelFingerprint
     prompt: PromptFingerprint
@@ -344,7 +343,6 @@ def build_manifest(
     sandbox_image: str | None = None,
     suite: str | None = None,
     suite_version: str | None = None,
-    repeat: int = 1,
     run_id: str | None = None,
     network: bool | None = None,
     image_digest: str | None = None,
@@ -382,7 +380,6 @@ def build_manifest(
         run_id=resolved_run_id,
         created_at=datetime.now(UTC).isoformat(),
         task_count=len(tasks),
-        repeat=repeat,
         git=git_fingerprint,
         model=_model_fingerprint(settings),
         prompt=_prompt_fingerprint(tasks),

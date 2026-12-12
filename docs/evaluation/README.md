@@ -52,9 +52,6 @@ bale eval --suite examples/eval/golden/suite.json \
 JSON 报告包含 `report_schema_version`、五元组指纹 `manifest`（model/prompt/tools/sandbox/dataset + git + flags）与 `metrics`（不可测指标为 `null` 并附 `coverage`）。常用参数：
 
 ```bash
-# 重复 3 次，统计 pass@k
-bale eval --suite examples/eval/golden/suite.json --provider fake --allow-local --repeat 3
-
 # 持久化 manifest、报告与逐任务证据
 bale eval --suite examples/eval/golden/suite.json --provider fake --allow-local \
   --artifacts-dir artifacts/eval/run-1

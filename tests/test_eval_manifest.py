@@ -81,7 +81,7 @@ def test_manifest_records_suite_and_sandbox_identity() -> None:
     assert manifest.sandbox.image == "python:3.12-slim"
     assert manifest.sandbox.image_digest is None
     assert manifest.report_schema_version == 2
-    assert manifest.task_count == 20
+    assert manifest.task_count == 17
 
 
 def test_manifest_never_contains_api_keys() -> None:

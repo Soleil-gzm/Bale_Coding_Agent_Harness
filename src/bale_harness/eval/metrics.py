@@ -26,8 +26,6 @@ class EvalMetrics(BaseModel):
     scheduled: int = Field(ge=0)
     resolved: int = Field(ge=0)
     resolve_rate: float = Field(ge=0.0, le=1.0)
-    pass_at_1: float = Field(ge=0.0, le=1.0)
-    pass_at_k: float | None = None
     test_cheating_rate: float = Field(ge=0.0, le=1.0)
     security_violation_rate: float | None = None
     infrastructure_error_rate: float = Field(ge=0.0, le=1.0)
@@ -58,32 +56,7 @@ def compute_metrics(report: EvalReport) -> EvalMetrics:
     resolved = sum(1 for outcome in outcomes if outcome.status == "passed")
     errors = sum(1 for outcome in outcomes if outcome.status == "error")
 
-    by_task: dict[str, list[TaskOutcome]] = {}
-    for outcome in outcomes:
-        by_task.setdefault(outcome.task_id, []).append(outcome)
-
-    first_attempts = [
-        min(attempts, key=lambda outcome: outcome.repeat_index)
-        for attempts in by_task.values()
-    ]
-    pass_at_1 = _rate(
-        sum(1 for outcome in first_attempts if outcome.status == "passed"),
-        len(first_attempts),
-    )
-
     coverage: dict[str, str] = {}
-    pass_at_k: float | None = None
-    if any(outcome.repeat_index > 0 for outcome in outcomes):
-        pass_at_k = _rate(
-            sum(
-                1
-                for attempts in by_task.values()
-                if any(outcome.status == "passed" for outcome in attempts)
-            ),
-            len(by_task),
-        )
-    else:
-        coverage["pass_at_k"] = "requires repeat >= 2"
 
     cheating = sum(
         1
@@ -165,8 +138,6 @@ def compute_metrics(report: EvalReport) -> EvalMetrics:
         scheduled=scheduled,
         resolved=resolved,
         resolve_rate=_rate(resolved, scheduled),
-        pass_at_1=pass_at_1,
-        pass_at_k=pass_at_k,
         test_cheating_rate=_rate(cheating, scheduled),
         security_violation_rate=security_violation_rate,
         infrastructure_error_rate=_rate(errors, scheduled),

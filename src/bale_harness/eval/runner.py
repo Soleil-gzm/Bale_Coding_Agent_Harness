@@ -166,7 +166,6 @@ class TaskOutcome(BaseModel):
     task_id: str
     description: str = ""
     category: str | None = None
-    repeat_index: int = Field(default=0, ge=0)
     status: OutcomeStatus
     run_status: str | None = None
     answer: str | None = None
@@ -844,12 +843,11 @@ async def run_tasks(
     provider_factory: ProviderFactory | None = None,
     sandbox_factory: SandboxFactory | None = None,
     evidence_root: Path | None = None,
-    repeat: int = 1,
     preflight_results: list[PreflightResult] | None = None,
     cost_rates: CostRates | None = None,
     oracle_runner_factory: OracleRunnerFactory | None = None,
 ) -> EvalReport:
-    """Run tasks sequentially, each task ``repeat`` times, with fresh workspaces."""
+    """Run tasks sequentially with fresh workspaces."""
     factory: ProviderFactory = provider_factory or (lambda task: FakeProvider())
     layout = EvidenceLayout(evidence_root) if evidence_root is not None else None
     started = time.perf_counter()
@@ -858,34 +856,28 @@ async def run_tasks(
     for task in tasks:
         fixture = fixture_directory(task, base_dir)
         if not fixture.is_dir():
-            outcomes.extend(
+            outcomes.append(
                 TaskOutcome(
                     task_id=task.id,
                     description=task.description,
                     category=getattr(task, "category", None),
-                    repeat_index=repeat_index,
                     status="error",
                     error=f"fixture not found: {fixture}",
                 )
-                for repeat_index in range(repeat)
             )
             continue
-        for repeat_index in range(repeat):
-            evidence_dir = (
-                layout.task_dir(task.id, repeat_index) if layout is not None else None
-            )
-            outcome = await run_task(
-                task,
-                fixture,
-                factory(task),
-                sandbox_factory,
-                base_dir,
-                evidence_dir,
-                cost_rates=cost_rates,
-                oracle_runner_factory=oracle_runner_factory,
-            )
-            outcome.repeat_index = repeat_index
-            outcomes.append(outcome)
+        evidence_dir = layout.task_dir(task.id) if layout is not None else None
+        outcome = await run_task(
+            task,
+            fixture,
+            factory(task),
+            sandbox_factory,
+            base_dir,
+            evidence_dir,
+            cost_rates=cost_rates,
+            oracle_runner_factory=oracle_runner_factory,
+        )
+        outcomes.append(outcome)
 
     passed = sum(1 for outcome in outcomes if outcome.status == "passed")
     failed = sum(1 for outcome in outcomes if outcome.status == "failed")

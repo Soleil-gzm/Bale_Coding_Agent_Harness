@@ -42,7 +42,6 @@ def _report(*, hermetic: bool) -> EvalReport:
     outcome = TaskOutcome(
         task_id="t1",
         category="edit",
-        repeat_index=0,
         status="passed",  # type: ignore[arg-type]
         duration_ms=1,
     )

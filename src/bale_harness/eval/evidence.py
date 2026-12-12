@@ -5,10 +5,10 @@ Layout::
     <root>/manifest.json
     <root>/report.json
     <root>/report.md
-    <root>/tasks/<task_id>/<repeat_index>/outcome.json
-                                              /integrity.json
-                                              /candidate.diff
-                                              /f2p_0.log, f2p_0.xml, ...
+    <root>/tasks/<task_id>/outcome.json
+                            /integrity.json
+                            /candidate.diff
+                            /f2p_0.log, f2p_0.xml, ...
 
 Oracle logs and JUnit files are written by ``evaluate_oracle`` directly into the
 task directory; this module writes the outcome, integrity summary, and the
@@ -46,8 +46,8 @@ class EvidenceLayout:
     def ensure(self) -> None:
         self.root.mkdir(parents=True, exist_ok=True)
 
-    def task_dir(self, task_id: str, repeat_index: int = 0) -> Path:
-        return self.root / "tasks" / task_id / str(repeat_index)
+    def task_dir(self, task_id: str) -> Path:
+        return self.root / "tasks" / task_id
 
 
 def write_manifest(layout: EvidenceLayout, manifest: EvalManifest) -> None:

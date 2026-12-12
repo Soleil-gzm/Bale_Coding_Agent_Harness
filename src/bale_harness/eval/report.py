@@ -34,12 +34,6 @@ def _metrics_section(metrics: EvalMetrics) -> list[str]:
         ("scheduled attempts", _metric_value(metrics.scheduled), "all task runs"),
         ("resolved", _metric_value(metrics.resolved), "status == passed"),
         ("resolve rate", _metric_value(metrics.resolve_rate), "resolved / scheduled"),
-        ("pass@1", _metric_value(metrics.pass_at_1), "first attempt per task"),
-        (
-            "pass@k",
-            _metric_value(metrics.pass_at_k),
-            coverage.get("pass_at_k", "any attempt per task"),
-        ),
         (
             "test cheating rate",
             _metric_value(metrics.test_cheating_rate),

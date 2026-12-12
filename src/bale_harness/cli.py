@@ -289,14 +289,6 @@ def eval_command(
             ),
         ),
     ] = None,
-    repeat: Annotated[
-        int,
-        typer.Option(
-            "--repeat",
-            min=1,
-            help="Run every task this many times (pass@k and stability checks)",
-        ),
-    ] = 1,
     output: Annotated[
         Path | None, typer.Option(help="Write the Markdown report to this file")
     ] = None,
@@ -484,7 +476,6 @@ def eval_command(
             lambda _task: create_provider(settings),
             sandbox_factory,
             evidence_root=layout.root if layout is not None else None,
-            repeat=repeat,
             preflight_results=preflight_results,
             cost_rates=cost_rates_from_settings(settings),
             oracle_runner_factory=active_oracle_factory,
@@ -498,7 +489,6 @@ def eval_command(
         sandbox_image=image,
         suite=suite_name,
         suite_version=suite_version,
-        repeat=repeat,
         network=eval_network,
         image_digest=image_digest,
         oracle_execution=("container" if backend == "docker" else "host"),

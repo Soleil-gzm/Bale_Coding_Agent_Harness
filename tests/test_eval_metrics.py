@@ -10,7 +10,6 @@ def _outcome(
     task_id: str,
     status: str,
     *,
-    repeat: int = 0,
     duration: int = 100,
     category: str | None = None,
     cheating: bool = False,
@@ -27,7 +26,6 @@ def _outcome(
     return TaskOutcome(
         task_id=task_id,
         category=category,
-        repeat_index=repeat,
         status=status,  # type: ignore[arg-type]
         duration_ms=duration,
         integrity=integrity,
@@ -47,33 +45,21 @@ def _report(outcomes: list[TaskOutcome]) -> EvalReport:
     )
 
 
-def test_repeat_metrics_pass_at_1_and_k() -> None:
+def test_basic_metrics() -> None:
     report = _report(
         [
-            _outcome("a", "failed", repeat=0),
-            _outcome("a", "passed", repeat=1),
-            _outcome("b", "passed", repeat=0),
-            _outcome("b", "passed", repeat=1),
+            _outcome("a", "failed"),
+            _outcome("b", "passed"),
         ]
     )
 
     metrics = compute_metrics(report)
 
     assert isinstance(metrics, EvalMetrics)
-    assert metrics.scheduled == 4
-    assert metrics.resolved == 3
-    assert metrics.resolve_rate == 0.75
-    assert metrics.pass_at_1 == 0.5
-    assert metrics.pass_at_k == 1.0
-    assert metrics.sample_size == 4
-    assert "pass_at_k" not in metrics.coverage
-
-
-def test_single_run_reports_null_pass_at_k() -> None:
-    metrics = compute_metrics(_report([_outcome("a", "passed")]))
-
-    assert metrics.pass_at_k is None
-    assert metrics.coverage["pass_at_k"] == "requires repeat >= 2"
+    assert metrics.scheduled == 2
+    assert metrics.resolved == 1
+    assert metrics.resolve_rate == 0.5
+    assert metrics.sample_size == 2
 
 
 def test_unmeasured_metrics_are_null_with_coverage() -> None:
@@ -127,5 +113,4 @@ def test_empty_report_is_zero_not_null() -> None:
 
     assert metrics.scheduled == 0
     assert metrics.resolve_rate == 0.0
-    assert metrics.pass_at_1 == 0.0
     assert metrics.duration_p95_ms == 0

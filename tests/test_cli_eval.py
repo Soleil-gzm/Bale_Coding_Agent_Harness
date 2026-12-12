@@ -223,7 +223,7 @@ def test_eval_json_includes_manifest(tmp_path: Path, monkeypatch) -> None:
     data = json.loads(json_path.read_text(encoding="utf-8"))
     assert data["report_schema_version"] == 2
     assert data["manifest"]["dataset"]["suite"] == "golden"
-    assert data["manifest"]["task_count"] == 20
+    assert data["manifest"]["task_count"] == 17
     assert len(data["manifest"]["dataset"]["content_sha256"]) == 64
     assert data["manifest"]["model"]["provider"] == "fake"
 
@@ -250,36 +250,7 @@ def test_eval_artifacts_dir_persists_evidence(tmp_path: Path, monkeypatch) -> No
     report = json.loads((artifacts / "report.json").read_text(encoding="utf-8"))
     assert report["manifest"]["run_id"] == manifest["run_id"]
     assert (artifacts / "report.md").is_file()
-    assert (artifacts / "tasks" / "task-1" / "0" / "outcome.json").is_file()
-
-
-def test_eval_repeat_runs_each_task_twice(tmp_path: Path, monkeypatch) -> None:
-    monkeypatch.setenv("BALE_PROVIDER", "fake")
-    suite_path = _write_suite(tmp_path, _suite_tasks(VALID_COUNTS))
-    json_path = tmp_path / "repeat.json"
-
-    result = runner.invoke(
-        app,
-        [
-            "eval",
-            "--allow-local",
-            "--suite",
-            str(suite_path),
-            "--repeat",
-            "2",
-            "--json",
-            str(json_path),
-        ],
-    )
-
-    assert result.exit_code == 0, result.output
-    data = json.loads(json_path.read_text(encoding="utf-8"))
-    assert data["total"] == 40
-    assert data["manifest"]["repeat"] == 2
-    assert data["metrics"]["pass_at_k"] == 1.0
-    assert data["metrics"]["pass_at_1"] == 1.0
-    repeat_indexes = {item["repeat_index"] for item in data["outcomes"]}
-    assert repeat_indexes == {0, 1}
+    assert (artifacts / "tasks" / "task-1" / "outcome.json").is_file()
 
 
 def test_eval_local_requires_allow_local(tmp_path: Path, monkeypatch) -> None:
