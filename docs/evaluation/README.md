@@ -53,8 +53,6 @@ bale eval --suite examples/eval/golden/suite.json --provider fake --allow-local 
 
 `--suite` 与 `--tasks` 互斥。默认沙箱后端是 `local`，不加 `--allow-local` 会以参数错误退出（`local sandbox is not hermetic`）；`--validate-only` 只做校验、不启动沙箱，因此不需要该参数。suite 运行前会做分类数量校验，并对声明了 `gold_patch` 的任务执行数据质量 preflight（`--skip-preflight` 可跳过）。
 
-`--freeze-baseline <name>` 要求 `hermetic=true`、git 工作区干净、无基础设施错误且证据完整；详见 [Baseline 冻结与配对比较](#baseline-冻结与配对比较)。
-
 JSON 报告包含 `report_schema_version`、五元组指纹 `manifest`（model/prompt/tools/sandbox/dataset + git + flags）与 `metrics`（不可测指标为 `null` 并附 `coverage`）。常用参数：
 
 ```bash
@@ -208,11 +206,9 @@ hidden 的 node-id **不写进公开 manifest**，由通用收集校验兜底。
 - suite 运行前的 preflight 校验每个 `gold_patch` 可应用、pristine P2P/F2P 与 gold 全通过；失败则终止（`--skip-preflight` 可跳过，但不建议）。它只覆盖声明了 `gold_patch` 的 12/20 题。
 - 已入库的 [2026-12-10 结构回归证据](evidence/2026-12-10-structural-docker/README.md) 标注为 `hermetic=false`（本地镜像无可拉取 digest），用于复现 CI 的结构回归行为。
 
-## Baseline 冻结与配对比较
+## 配对比较
 
-- `bale eval ... --freeze-baseline <name>` 把本次报告冻结到 `docs/evaluation/baselines/<name>.json`，同名不可覆盖；要求 hermetic、干净 git 树与完整证据。
-- 需替换时用 `--supersede-baseline --baseline-reason "<原因>"`，旧报告归档为 `<name>.superseded.json` 并在 manifest 记录原因（design.md §10.2 规则 6）。
-- `bale eval ... --compare-to <baseline.json>` 做配对比较：五元组指纹不一致判为 `incomparable` 并退出 1；一致则给出 verdict、newly resolved / newly failing 与分类 delta。
+- `bale eval ... --compare-to <report.json>` 可与一份既有报告做配对比较：五元组指纹不一致判为 `incomparable` 并退出 1；一致则给出 verdict、newly resolved / newly failing 与分类 delta。
 - 现存 `baselines/golden-v1.json` 是 `oracle_execution=host` 的历史口径，与容器判定口径**不可比**；对它做 `--compare-to` 会得到 `incomparable`。
 
 ## CI 结构回归

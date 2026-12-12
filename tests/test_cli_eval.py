@@ -424,66 +424,6 @@ def test_eval_provider_override_switches_to_fake(tmp_path: Path, monkeypatch) ->
     assert data["manifest"]["model"]["provider"] == "fake"
 
 
-def test_eval_freeze_baseline_invokes_freeze(tmp_path: Path, monkeypatch) -> None:
-    monkeypatch.setenv("BALE_PROVIDER", "fake")
-    suite_path = _write_suite(tmp_path, _suite_tasks(VALID_COUNTS))
-    baseline_dir = tmp_path / "baselines"
-    calls: dict[str, object] = {}
-
-    def fake_freeze(report, name, **kwargs):  # noqa: ANN001
-        calls["name"] = name
-        calls["kwargs"] = kwargs
-        return baseline_dir / f"{name}.json"
-
-    monkeypatch.setattr("bale_harness.cli.freeze_baseline", fake_freeze)
-
-    result = runner.invoke(
-        app,
-        [
-            "eval",
-            "--allow-local",
-            "--suite",
-            str(suite_path),
-            "--freeze-baseline",
-            "golden-v1",
-            "--baseline-dir",
-            str(baseline_dir),
-        ],
-    )
-
-    assert result.exit_code == 0, result.output
-    assert calls["name"] == "golden-v1"
-    assert calls["kwargs"]["supersede"] is False
-    assert calls["kwargs"]["baseline_dir"] == baseline_dir
-
-
-def test_eval_freeze_baseline_error_aborts(tmp_path: Path, monkeypatch) -> None:
-    from bale_harness.eval.baseline import BaselineError
-
-    monkeypatch.setenv("BALE_PROVIDER", "fake")
-    suite_path = _write_suite(tmp_path, _suite_tasks(VALID_COUNTS))
-
-    def fake_freeze(report, name, **kwargs):  # noqa: ANN001
-        raise BaselineError("boom")
-
-    monkeypatch.setattr("bale_harness.cli.freeze_baseline", fake_freeze)
-
-    result = runner.invoke(
-        app,
-        [
-            "eval",
-            "--allow-local",
-            "--suite",
-            str(suite_path),
-            "--freeze-baseline",
-            "golden-v1",
-        ],
-    )
-
-    assert result.exit_code != 0
-    assert "boom" in result.output
-
-
 def test_eval_compare_to_e2e(tmp_path: Path, monkeypatch) -> None:
     monkeypatch.setenv("BALE_PROVIDER", "fake")
     repo_root = Path(__file__).resolve().parents[1]

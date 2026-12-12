@@ -1,7 +1,7 @@
 # Bale Harness Eval 设计方案
 
 - 日期：2026-11-26
-- 状态：E1–E3 机制层已落地（Schema v2、F2P/P2P/hidden 判定、五元组指纹、配对比较）。
+- 状态：E1–E3 机制层已落地（Schema v2、F2P/P2P/hidden 判定、五元组指纹、配对比较）。baseline 冻结机制（`--freeze-baseline` / `--supersede-baseline`）已按需精简移除，保留 `--compare-to` 配对比较能力。
 - 关联整改：DR-02，并为后续运行时修复提供可比较的效果证据
 - 方法论来源：Eval 方法论（外部参考文档，未随本仓库分发）
 - 当前使用说明：[评测指南](README.md)

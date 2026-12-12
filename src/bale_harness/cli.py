@@ -33,11 +33,6 @@ from bale_harness.agent.tools.mcp import (
 )
 from bale_harness.agent.trace import JsonlTraceExporter, read_trace
 from bale_harness.contracts import ApprovalMode, Turn
-from bale_harness.eval.baseline import (
-    DEFAULT_BASELINE_DIR,
-    BaselineError,
-    freeze_baseline,
-)
 from bale_harness.eval.compare import ComparisonVerdict, compare_reports
 from bale_harness.eval.evidence import EvidenceLayout, write_manifest, write_report
 from bale_harness.eval.manifest import build_manifest, pinned_eval_versions
@@ -357,34 +352,6 @@ def eval_command(
             help="Run suite/category/preflight checks only; do not execute tasks",
         ),
     ] = False,
-    freeze_baseline_name: Annotated[
-        str | None,
-        typer.Option(
-            "--freeze-baseline",
-            help="Freeze this run's report as the named baseline (no overwrite)",
-        ),
-    ] = None,
-    supersede_baseline: Annotated[
-        bool,
-        typer.Option(
-            "--supersede-baseline",
-            help="Allow --freeze-baseline to replace an existing baseline",
-        ),
-    ] = False,
-    baseline_reason: Annotated[
-        str | None,
-        typer.Option(
-            "--baseline-reason",
-            help="Reason recorded when superseding an existing baseline",
-        ),
-    ] = None,
-    baseline_dir: Annotated[
-        Path | None,
-        typer.Option(
-            "--baseline-dir",
-            help="Directory for frozen baselines (default docs/evaluation/baselines)",
-        ),
-    ] = None,
 ) -> None:
     """Run fixed evaluation tasks on fixture copies and verify their checks."""
     if (tasks is None) == (suite is None):
@@ -570,18 +537,6 @@ def eval_command(
         except ValueError as error:
             raise typer.BadParameter(f"invalid baseline report: {error}") from error
         report.comparison = compare_reports(baseline, report, treatment)
-    if freeze_baseline_name is not None:
-        try:
-            written = freeze_baseline(
-                report,
-                freeze_baseline_name,
-                baseline_dir=baseline_dir or DEFAULT_BASELINE_DIR,
-                supersede=supersede_baseline,
-                supersede_reason=baseline_reason,
-            )
-        except BaselineError as error:
-            raise typer.BadParameter(str(error)) from error
-        typer.echo(f"frozen baseline {freeze_baseline_name!r} -> {written}")
     markdown = render_markdown(report)
     if layout is not None and report.manifest is not None:
         write_manifest(layout, report.manifest)
