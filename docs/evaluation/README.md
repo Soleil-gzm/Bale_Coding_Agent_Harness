@@ -40,10 +40,6 @@ bale eval --suite examples/eval/golden/suite.json --validate-only
 docker build -f docker/eval.Dockerfile -t bale-eval:local .
 bale eval --suite examples/eval/golden/suite.json \
   --provider fake --sandbox docker --sandbox-image bale-eval:local
-
-# 与历史 baseline 配对比较：当前会判 incomparable 并以退出码 1 结束（判定口径已变）
-bale eval --suite examples/eval/golden/suite.json --provider fake --allow-local \
-  --compare-to docs/evaluation/baselines/golden-v1.json
 ```
 
 > **`.env` 会覆盖默认 Provider**：仓库若存在 `.env` 并设置 `BALE_PROVIDER=openai`，
@@ -62,10 +58,6 @@ bale eval --suite examples/eval/golden/suite.json --provider fake --allow-local 
 # 持久化 manifest、报告与逐任务证据
 bale eval --suite examples/eval/golden/suite.json --provider fake --allow-local \
   --artifacts-dir artifacts/eval/run-1
-
-# 与 baseline 配对比较；未声明维度不同时判为 incomparable 并退出 1
-bale eval --suite examples/eval/golden/suite.json --provider fake --allow-local \
-  --compare-to artifacts/eval/run-1/report.json
 ```
 
 预期输出末尾（以下均为显式 `--provider fake` 的确定性结果）：
@@ -205,11 +197,6 @@ hidden 的 node-id **不写进公开 manifest**，由通用收集校验兜底。
 - `hermetic=true` 还要求镜像有**可拉取的 registry digest**、git 工作区干净、执行与判定都在容器。本地 `docker build` 出来的镜像 digest 不可被他人拉取，因此仍为 `hermetic=false`；可拉取 digest 由 CI 推送 GHCR 后作为 artifact 产出。
 - suite 运行前的 preflight 校验每个 `gold_patch` 可应用、pristine P2P/F2P 与 gold 全通过；失败则终止（`--skip-preflight` 可跳过，但不建议）。它只覆盖声明了 `gold_patch` 的 12/20 题。
 - 已入库的 [2026-12-10 结构回归证据](evidence/2026-12-10-structural-docker/README.md) 标注为 `hermetic=false`（本地镜像无可拉取 digest），用于复现 CI 的结构回归行为。
-
-## 配对比较
-
-- `bale eval ... --compare-to <report.json>` 可与一份既有报告做配对比较：五元组指纹不一致判为 `incomparable` 并退出 1；一致则给出 verdict、newly resolved / newly failing 与分类 delta。
-- 现存 `baselines/golden-v1.json` 是 `oracle_execution=host` 的历史口径，与容器判定口径**不可比**；对它做 `--compare-to` 会得到 `incomparable`。
 
 ## CI 结构回归
 

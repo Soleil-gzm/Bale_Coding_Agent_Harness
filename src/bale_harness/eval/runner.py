@@ -36,7 +36,6 @@ from bale_harness.agent.trace import (
     repeated_tool_calls,
 )
 from bale_harness.contracts import Turn
-from bale_harness.eval.compare import Comparison
 from bale_harness.eval.evidence import EvidenceLayout, write_task_evidence
 from bale_harness.eval.integrity import IntegrityResult, check_integrity, render_diff
 from bale_harness.eval.manifest import REPORT_SCHEMA_VERSION, EvalManifest
@@ -201,7 +200,6 @@ class EvalReport(BaseModel):
     errors: int = Field(ge=0)
     outcomes: list[TaskOutcome] = Field(default_factory=list)
     metrics: EvalMetrics | None = None
-    comparison: Comparison | None = None
     manifest: EvalManifest | None = None
     preflight: list["PreflightResult"] | None = None
 

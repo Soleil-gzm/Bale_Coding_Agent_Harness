@@ -4,7 +4,7 @@
 
 | 文件 | 状态 |
 |---|---|
-| `golden-v1.json` | 历史口径产物（`oracle_execution=host`，2026-11-28）。当前判定已移入容器，与之 `--compare-to` 会判 `incomparable`。保留仅作追溯，不作官方 baseline |
+| `golden-v1.json` | 历史口径产物（`oracle_execution=host`，2026-11-28）。当前判定已移入容器，仅作追溯保留。 |
 | `.gitkeep` | 目录占位 |
 
-当前版本不再支持 `--freeze-baseline` 冻结新 baseline；需要配对比较时直接用 `--compare-to <report.json>` 指向一份既有报告即可。
+当前版本不再支持 `--freeze-baseline`、`--supersede-baseline`、`--compare-to` 与 `--treatment` 等配对比较参数。

@@ -1,12 +1,5 @@
 """Fixed tasks, deterministic checks, and reports for offline evaluation."""
 
-from bale_harness.eval.compare import (
-    CategoryDelta,
-    Comparison,
-    ComparisonVerdict,
-    TaskPair,
-    compare_reports,
-)
 from bale_harness.eval.evidence import EvidenceLayout
 from bale_harness.eval.integrity import (
     IntegrityResult,
@@ -80,12 +73,9 @@ from bale_harness.eval.task import (
 
 __all__ = [
     "BudgetSpec",
-    "CategoryDelta",
     "Check",
     "CheckResult",
     "CommandRunner",
-    "Comparison",
-    "ComparisonVerdict",
     "DatasetFingerprint",
     "Difficulty",
     "EvalManifest",
@@ -121,13 +111,11 @@ __all__ = [
     "SideEffectState",
     "SuiteManifest",
     "TaskOutcome",
-    "TaskPair",
     "ToolFingerprint",
     "AnswerCheck",
     "AnswerCheckResult",
     "build_manifest",
     "check_integrity",
-    "compare_reports",
     "compute_metrics",
     "evaluate_checks",
     "evaluate_oracle",
