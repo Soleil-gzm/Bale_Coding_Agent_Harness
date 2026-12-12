@@ -49,12 +49,7 @@ from bale_harness.agent.tools.exec import build_exec_tools
 from bale_harness.agent.tools.git import build_git_tools
 from bale_harness.agent.tools.registry import InterruptHook, Tool, ToolRegistry
 from bale_harness.agent.tools.write import build_write_tools
-from bale_harness.agent.trace import (
-    SpanType,
-    TraceExporter,
-    TraceSpanSink,
-    new_span_id,
-)
+from bale_harness.agent.trace import TraceExporter
 from bale_harness.contracts import ApprovalMode, ToolResult, Turn
 from bale_harness.providers import ModelProvider
 from bale_harness.repo_index import Embedder
@@ -127,7 +122,6 @@ class AgentLoop:
         cost_rates: CostRates | None = None,
         retriever: Retriever | None = None,
         interrupt_hook: InterruptHook | None = None,
-        span_sink: TraceSpanSink | None = None,
     ) -> None:
         self._provider = provider
         self._registry = registry
@@ -138,12 +132,6 @@ class AgentLoop:
         self._cost_rates = cost_rates
         self._retriever = retriever
         self._interrupt_hook = interrupt_hook
-        self._span_sink = (
-            span_sink
-            if span_sink is not None
-            else (TraceSpanSink(tracer) if tracer is not None else None)
-        )
-        self._turn_span_id: str | None = None
         self._run_started: float | None = None
 
     async def run(
@@ -273,8 +261,7 @@ class AgentLoop:
                 context_started = time.perf_counter()
                 prompt = builder.build(history)
                 prompt_tokens = _prompt_tokens(prompt)
-                await self._emit_span(
-                    "context",
+                await self._trace(
                     "context",
                     iteration=iterations,
                     duration_ms=_duration_ms(context_started),
@@ -331,8 +318,7 @@ class AgentLoop:
                         resumed,
                     )
                 model_duration = _duration_ms(model_started)
-                await self._emit_span(
-                    "model",
+                await self._trace(
                     "model_call",
                     iteration=iterations,
                     duration_ms=model_duration,
@@ -448,8 +434,7 @@ class AgentLoop:
                         estimated_cost=self._cost(total_usage),
                     )
                 for call, result in zip(calls, results, strict=True):
-                    await self._emit_span(
-                        "tool",
+                    await self._trace(
                         "tool_call",
                         iteration=iterations,
                         name=call.name,
@@ -482,8 +467,7 @@ class AgentLoop:
                     )
                     if snapshot is not None:
                         checkpoints.append(snapshot)
-                        await self._emit_span(
-                            "checkpoint",
+                        await self._trace(
                             "checkpoint",
                             iteration=iterations,
                             data={"snapshot": snapshot},
@@ -631,16 +615,14 @@ class AgentLoop:
         try:
             excerpts = await asyncio.to_thread(self._retriever.retrieve, turn.message)
         except Exception:
-            await self._emit_span(
-                "retrieval",
+            await self._trace(
                 "retrieval",
                 status="error",
                 duration_ms=_duration_ms(started),
                 data={"excerpts": 0},
             )
             return ()
-        await self._emit_span(
-            "retrieval",
+        await self._trace(
             "retrieval",
             status="success",
             duration_ms=_duration_ms(started),
@@ -798,54 +780,42 @@ class AgentLoop:
             return
 
     async def _start_trace(self, turn: Turn, *, resumed: bool) -> None:
-        if self._tracer is None and self._span_sink is None:
+        if self._tracer is None:
             return
         if self._tracer is not None:
             try:
                 await self._tracer.bind(turn)
             except Exception:
                 self._tracer = None
-                if self._span_sink is not None:
-                    self._span_sink.disable()
-                    self._span_sink = None
                 return
-        self._turn_span_id = new_span_id()
-        if self._span_sink is not None:
-            self._span_sink.bind_parent(self._turn_span_id)
-        await self._emit_span(
-            "turn",
+        await self._trace(
             "turn_started",
-            span_id=self._turn_span_id,
-            root=True,
             data={"resumed": resumed},
         )
 
-    async def _emit_span(
+    async def _trace(
         self,
-        span_type: SpanType,
         event: str,
         *,
         iteration: int | None = None,
         name: str | None = None,
         status: str | None = None,
         duration_ms: int | None = None,
-        span_id: str | None = None,
-        root: bool = False,
         data: dict[str, object] | None = None,
     ) -> None:
-        if self._span_sink is None:
+        if self._tracer is None:
             return
-        await self._span_sink.emit_span(
-            span_type,
-            event,
-            iteration=iteration,
-            name=name,
-            status=status,
-            duration_ms=duration_ms,
-            span_id=span_id,
-            root=root,
-            data=dict(data) if data is not None else None,
-        )
+        try:
+            await self._tracer.emit(
+                event,
+                iteration=iteration,
+                name=name,
+                status=status,
+                duration_ms=duration_ms,
+                data=dict(data) if data is not None else None,
+            )
+        except Exception:  # trace 失败不影响运行结论
+            return
 
     async def _trace_finished(
         self,
@@ -857,11 +827,8 @@ class AgentLoop:
         tool_calls: int,
         usage: Usage,
     ) -> None:
-        await self._emit_span(
-            "turn",
+        await self._trace(
             "turn_finished",
-            span_id=self._turn_span_id,
-            root=True,
             status=status,
             iteration=iterations,
             duration_ms=self._elapsed_ms(),
@@ -982,8 +949,7 @@ def build_default_loop(
         policy: Approver = approver  # type: ignore[assignment]
     else:
         policy = PolicyApprover(approval_mode, approver)  # type: ignore[arg-type]
-    span_sink = TraceSpanSink(tracer) if tracer is not None else None
-    registry = ToolRegistry(policy, interrupt_hook=interrupt_hook, span_sink=span_sink)
+    registry = ToolRegistry(policy, interrupt_hook=interrupt_hook)
     tools: list[Tool] = [
         *build_default_tools(
             guard,
@@ -992,7 +958,7 @@ def build_default_loop(
             search_index_path=search_index_path,
         ),
         *build_write_tools(guard),
-        *build_exec_tools(sandbox or LocalSandbox(guard), guard, span_sink=span_sink),
+        *build_exec_tools(sandbox or LocalSandbox(guard), guard),
         *build_git_tools(checkpoint),
     ]
     tools.extend(extra_tools or [])
@@ -1008,5 +974,4 @@ def build_default_loop(
         cost_rates=cost_rates,
         retriever=retriever,
         interrupt_hook=interrupt_hook,
-        span_sink=span_sink,
     )

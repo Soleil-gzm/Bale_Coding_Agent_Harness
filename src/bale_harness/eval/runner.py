@@ -31,7 +31,6 @@ from bale_harness.agent.sandbox import Sandbox
 from bale_harness.agent.security import WorkspaceError, WorkspaceGuard
 from bale_harness.agent.trace import (
     JsonlTraceExporter,
-    new_span_id,
     read_trace,
     repeated_tool_calls,
 )
@@ -259,8 +258,6 @@ async def _emit_verifier_span(
             "verifier",
             status=status,
             duration_ms=duration_ms,
-            span_type="verifier",
-            span_id=new_span_id(),
             data={
                 "task_id": task_id,
                 "f2p": evaluation.f2p.status,

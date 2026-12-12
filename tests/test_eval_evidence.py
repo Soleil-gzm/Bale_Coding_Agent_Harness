@@ -138,7 +138,7 @@ def test_v1_task_writes_outcome_and_trace(tmp_path: Path) -> None:
 
     assert report.passed == 1
     files = sorted(
-        path.name for path in (artifacts / "tasks" / "v1-demo" / "0").iterdir()
+        path.name for path in (artifacts / "tasks" / "v1-demo").iterdir()
     )
     assert files == ["outcome.json", "trace.jsonl"]
 
