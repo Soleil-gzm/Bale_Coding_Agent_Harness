@@ -273,6 +273,7 @@ bale chat \
 - `--no-shadow-git` 可关闭快照；传 `--session-db` 时 Checkpoint 会持久化，可直接配合 `bale undo`。
 - 写/执行工具需要审批；非交互环境请使用 `--yes`，否则会被拒绝并回报给模型。
 - `--mcp-config` 可挂载 stdio/HTTP/SSE MCP 工具，会话在整个 REPL 期间保持；自动检索默认开启，可用 `BALE_RETRIEVAL_ENABLED=false` 关闭。
+- 与 `bale run` 的差异：`bale chat` 不支持 `--trace`、`--cost-budget`、`--time-budget`；需要这些能力时请改用 `bale run`。
 
 ### 4.7 检查 Session/Trace 与撤销改动
 

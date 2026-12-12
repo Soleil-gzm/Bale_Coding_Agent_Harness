@@ -4,7 +4,17 @@
 
 本文描述 Bale Coding Agent Harness 的当前实现与核心契约，并说明目标架构的模块边界和扩展方式。
 
-- **当前实现**：Turn/ToolResult 契约、Settings、ModelProvider/FakeProvider、共享 Turn 构造入口；只读 ReAct 运行时（AgentLoop、ToolRegistry、只读内置工具、Workspace 路径防护与 `bale run` 入口）；写入运行时（`write_file`/`edit_file`/`shell`/`run_tests`/`git_diff`/`finish`、LocalSandbox、审批策略、ShadowGit 快照与调用幂等）；上下文与会话运行时（Token 与 wall-clock 预算、历史裁剪、稳定系统前缀、SQLite Session、`after_turn` 记忆、取消与恢复）；追踪与成本（JSONL Trace、耗时与可选成本估算）；运行报告（Session/Trace 到 Markdown）；本地闭环增强（持久化 Checkpoint 与 `bale undo`、`bale session`/`bale trace` 检查命令、`bale chat` 多轮交互、扩展写入工具、OpenAI 兼容 Provider、`py.typed`）；HTTP 执行与 SSE（`POST /v1/runs`、`POST /v1/runs/stream`、`GET /v1/runs/{run_id}`、`/health`、可选 Bearer 认证、`run_id` 指定与协作式取消）；检索与评测（AST/行窗口 BM25、OpenAI 兼容向量召回与混合排序、基于文件签名的增量索引与 JSON 快照、`bale search`、`bale eval`）；MCP 工具适配（stdio/HTTP/SSE，`bale chat` 与 HTTP lifespan 内复用会话）；HTTP 生产化（多 Key principal/scope、内存限流、SQLite Session 复用、HTTP 审批、JSONL 审计、Markdown 报告端点）与 Docker 执行沙箱。
+- **当前实现**：
+  - B0 契约与入口：Turn/ToolResult、Settings、ModelProvider/FakeProvider、共享 `build_turn`、CLI 与 HTTP 同构入口。
+  - B1–B2a ReAct 运行时：AgentLoop、ToolRegistry、只读内置工具、Workspace 路径防护；写入工具（`write_file`/`edit_file`/`shell`/`run_tests`/`git_diff`/`finish`）、LocalSandbox、审批策略、ShadowGit 快照与调用幂等。
+  - B3 上下文与会话：Token 与 wall-clock 预算、历史裁剪、稳定系统前缀、SQLite Session、`after_turn` 记忆、取消与恢复。
+  - B4 追踪与成本：JSONL Trace span 树、耗时与可选成本估算。
+  - B5 运行报告：Session/Trace 到 Markdown / HTML。
+  - B6 本地闭环：持久化 Checkpoint 与 `bale undo`、`bale session`/`bale trace` 检查命令、`bale chat` 多轮交互、扩展写入工具、OpenAI 兼容 Provider、`py.typed`。
+  - B7 HTTP 执行与 SSE：`POST /v1/runs`、`POST /v1/runs/stream`、`GET /v1/runs/{run_id}`、`/health`、可选 Bearer 认证、`run_id` 指定与协作式取消。
+  - B8 检索与评测：AST/行窗口 BM25、OpenAI 兼容向量召回与混合排序、基于文件签名的增量索引与 JSON 快照、`bale search`、`bale eval`（固定任务 harness）。
+  - B9 MCP 工具适配：stdio/HTTP/SSE，`bale chat` 与 HTTP lifespan 内复用会话。
+  - B10 HTTP 生产化与 Docker 沙箱：多 Key principal/scope、内存限流、SQLite Session 复用、HTTP 审批、JSONL 审计、Markdown 报告端点、DockerSandbox 每命令独立容器。
 - **目标架构**：Coding Agent Harness 的后续设计方向，用于约束模块边界和扩展方式。
 
 除特别注明外，带有"规划""目标"或"后续"标识的模块均未在当前仓库实现。文档中的目标接口是逻辑契约，不代表已有 Python 类或稳定 API。
@@ -110,7 +120,7 @@ flowchart LR
 | `repo_index/embedding.py` | `Embedder` 协议、`OpenAIEmbedder` 与 `create_embedder`：标准库 `urllib` 调用 OpenAI 兼容 `/embeddings` | 不引入第三方向量库；远程端点缺少 Key 时返回 `None` |
 | `repo_index/store.py` | JSON 快照读写：版本校验、文件签名、片段与可选向量、原子替换 | 快照损坏时整体忽略并重建 |
 | `repo_index/retriever.py` | `Bm25Retriever`：懒加载 `HybridIndex`，按 `top_k` 与字符上限生成 `path:start-end` 片段 | 同步实现，由 Loop 在线程中调用 |
-| `cli.py` `run` / `report` / `chat` / `session` / `trace` / `undo` / `checkpoint` | `run` 执行 Turn，支持 Session/Resume/Trace；`report` 输出 Markdown 或 HTML；`chat` 循环 Turn；`session`/`trace`/`checkpoint list` 只读检查；`undo` 从 Checkpoint 恢复；`checkpoint clean` 删除快照目录 | 退出码：`completed` 为 0，否则为 1 |
+| `cli.py` `turn` / `run` / `chat` / `search` / `report` / `session` / `trace` / `undo` / `checkpoint` / `eval` | `turn` 仅构造并输出 Turn JSON，不执行；`run` 执行 Turn，支持 Session/Resume/Trace/Cost/Time 预算；`chat` 多轮交互，不支持 Trace 与预算参数；`search` 调用 HybridIndex 做代码检索；`report` 输出 Markdown 或 HTML；`session`/`trace`/`checkpoint list` 只读检查；`undo` 从 Checkpoint 恢复；`checkpoint clean` 删除快照目录；`eval` 运行评测套件 | 退出码：`completed` 为 0，否则为 1 |
 
 `ModelProvider.complete` 已演进为接收消息列表与工具定义、返回结构化 `ModelResponse`；`FakeProvider` 支持脚本化响应队列，使循环测试完全离线且确定；`OpenAICompatibleProvider` 面向任意 OpenAI 兼容端点，测试通过注入 transport 完成，不访问网络。
 
