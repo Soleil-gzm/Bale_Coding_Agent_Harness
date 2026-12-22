@@ -1,66 +1,50 @@
-from pathlib import Path
-
-import pytest
-
-from bale_harness.agent.security import WorkspaceError, WorkspaceGuard
-
-
-def test_resolve_nested_path_inside_workspace(tmp_path: Path) -> None:
-    guard = WorkspaceGuard(tmp_path)
-    nested = tmp_path / "a" / "b.txt"
-    nested.parent.mkdir(parents=True)
-    nested.write_text("x", encoding="utf-8")
-
-    resolved = guard.resolve("a/b.txt")
-
-    assert resolved == nested.resolve()
-    assert resolved.is_file()
+from bale.security import (
+    REDACTED_VALUE,
+    detected_secret_env_items,
+    looks_sensitive_env_name,
+    redact_artifact,
+    shell_env,
+)
 
 
-def test_resolve_dot_returns_workspace_root(tmp_path: Path) -> None:
-    guard = WorkspaceGuard(tmp_path)
-
-    assert guard.resolve(".") == tmp_path.resolve()
-    assert guard.resolve("") == tmp_path.resolve()
-
-
-def test_parent_traversal_is_denied(tmp_path: Path) -> None:
-    guard = WorkspaceGuard(tmp_path)
-
-    with pytest.raises(WorkspaceError):
-        guard.resolve("../escape.txt")
-
-    with pytest.raises(WorkspaceError):
-        guard.resolve("a/../../escape.txt")
+def test_sensitive_env_name_detection_matches_runtime_policy():
+    assert looks_sensitive_env_name("OPENAI_API_KEY")
+    assert looks_sensitive_env_name("SERVICE_TOKEN")
+    assert looks_sensitive_env_name("PASSWORD")
+    assert not looks_sensitive_env_name("PATH")
 
 
-def test_absolute_path_outside_workspace_is_denied(tmp_path: Path) -> None:
-    guard = WorkspaceGuard(tmp_path)
-    outside = tmp_path.parent / "outside_secret.txt"
-    outside.write_text("secret", encoding="utf-8")
+def test_detected_secret_env_items_include_configured_and_sensitive_names():
+    env = {
+        "PATH": "/bin",
+        "CUSTOM_SECRET_NAME": "custom-value",
+        "OPENAI_API_KEY": "api-value",
+    }
 
-    with pytest.raises(WorkspaceError):
-        guard.resolve(str(outside))
+    items = detected_secret_env_items(env=env, secret_env_names={"CUSTOM_SECRET_NAME"})
 
-
-def test_symlink_escape_is_denied(tmp_path: Path) -> None:
-    outside = tmp_path.parent / "outside_link_target.txt"
-    outside.write_text("secret", encoding="utf-8")
-    link = tmp_path / "link.txt"
-    try:
-        link.symlink_to(outside)
-    except OSError:
-        pytest.skip("symlink creation not permitted in this environment")
-
-    guard = WorkspaceGuard(tmp_path)
-
-    with pytest.raises(WorkspaceError):
-        guard.resolve("link.txt")
+    assert items == [("CUSTOM_SECRET_NAME", "custom-value"), ("OPENAI_API_KEY", "api-value")]
 
 
-def test_resolved_path_is_always_beneath_root(tmp_path: Path) -> None:
-    guard = WorkspaceGuard(tmp_path)
+def test_redact_artifact_recurses_through_values_and_secret_keys():
+    artifact = {
+        "OPENAI_API_KEY": "api-value",
+        "payload": ["api-value", {"nested": "custom-value"}],
+    }
 
-    for rel in ["file.txt", "dir/nested/file.py", ".hidden", "a/./b"]:
-        resolved = guard.resolve(rel)
-        resolved.relative_to(guard.root)  # 不在边界内则抛异常
+    redacted = redact_artifact(
+        artifact,
+        env={"OPENAI_API_KEY": "api-value", "CUSTOM_SECRET_NAME": "custom-value"},
+        secret_env_names={"CUSTOM_SECRET_NAME"},
+    )
+
+    assert redacted["OPENAI_API_KEY"] == REDACTED_VALUE
+    assert redacted["payload"] == [REDACTED_VALUE, {"nested": REDACTED_VALUE}]
+
+
+def test_shell_env_uses_allowlist_and_sets_pwd_with_path_fallback(tmp_path):
+    env = {"PATH": "/usr/bin", "HOME": "/home/user", "SECRET": "nope"}
+
+    filtered = shell_env(env=env, allowlist=("HOME",), root=tmp_path)
+
+    assert filtered == {"HOME": "/home/user", "PWD": str(tmp_path), "PATH": "/usr/bin"}
