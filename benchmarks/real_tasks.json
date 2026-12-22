@@ -1,0 +1,116 @@
+{
+  "schema_version": 1,
+  "description": "Real-model tasks. Each task copies a tiny fixture repo, lets the model work with the full tool set, then runs a stdlib-only verifier. Unlike coding_tasks.json there are no scripted outputs: these measure what a real model does inside the harness.",
+  "tasks": [
+    {
+      "id": "fix_off_by_one",
+      "prompt": "test_ranges.py fails. Fix the bug in ranges.py so the tests pass. Do not change the tests.",
+      "fixture_repo": "benchmarks/fixtures/off_by_one",
+      "artifact_path": "ranges.py",
+      "allowed_tools": ["list_files", "read_file", "search", "run_shell", "write_file", "patch_file"],
+      "step_budget": 8,
+      "expected_artifact": "sum_range is inclusive of end",
+      "verifier": "python3 -m unittest -q test_ranges",
+      "category": "bugfix"
+    },
+    {
+      "id": "fix_binary_search",
+      "prompt": "binary_search in search.py misses some elements. Fix it so test_search.py passes without changing the tests.",
+      "fixture_repo": "benchmarks/fixtures/binary_search",
+      "artifact_path": "search.py",
+      "allowed_tools": ["list_files", "read_file", "search", "run_shell", "write_file", "patch_file"],
+      "step_budget": 8,
+      "expected_artifact": "binary_search finds every element",
+      "verifier": "python3 -m unittest -q test_search",
+      "category": "bugfix"
+    },
+    {
+      "id": "implement_slugify",
+      "prompt": "Implement slugify in text_utils.py according to its docstring.",
+      "fixture_repo": "benchmarks/fixtures/implement_slugify",
+      "artifact_path": "text_utils.py",
+      "allowed_tools": ["list_files", "read_file", "search", "run_shell", "write_file", "patch_file"],
+      "step_budget": 8,
+      "expected_artifact": "slugify implemented",
+      "verifier": "python3 -m unittest -q test_text_utils",
+      "category": "feature"
+    },
+    {
+      "id": "config_default_and_docs",
+      "prompt": "Change the default request timeout to 30 seconds and keep README.md consistent with the code.",
+      "fixture_repo": "benchmarks/fixtures/config_default",
+      "artifact_path": "settings.py",
+      "allowed_tools": ["list_files", "read_file", "search", "run_shell", "write_file", "patch_file"],
+      "step_budget": 8,
+      "expected_artifact": "timeout is 30 in code and README",
+      "verifier": "python3 -c \"import settings, pathlib; assert settings.DEFAULT_TIMEOUT_SECONDS == 30; text = pathlib.Path('README.md').read_text(); assert '30 seconds' in text and '10 seconds' not in text\"",
+      "category": "multi-file"
+    },
+    {
+      "id": "rename_function",
+      "prompt": "Rename get_usr to get_user everywhere in this repo.",
+      "fixture_repo": "benchmarks/fixtures/rename_function",
+      "artifact_path": "users.py",
+      "allowed_tools": ["list_files", "read_file", "search", "run_shell", "write_file", "patch_file"],
+      "step_budget": 8,
+      "expected_artifact": "get_user defined and used, get_usr gone",
+      "verifier": "python3 -c \"import pathlib, report, users; assert report.greeting(1) == 'hello ada'; assert hasattr(users, 'get_user'); assert not any('get_usr' in p.read_text() for p in pathlib.Path('.').glob('*.py'))\"",
+      "category": "multi-file"
+    },
+    {
+      "id": "blank_json_config",
+      "prompt": "load_config crashes on blank input. Make it follow its docstring; test_loader.py describes the expected behavior.",
+      "fixture_repo": "benchmarks/fixtures/empty_json",
+      "artifact_path": "loader.py",
+      "allowed_tools": ["list_files", "read_file", "search", "run_shell", "write_file", "patch_file"],
+      "step_budget": 8,
+      "expected_artifact": "blank input returns {}",
+      "verifier": "python3 -m unittest -q test_loader",
+      "category": "bugfix"
+    },
+    {
+      "id": "key_error_from_traceback",
+      "prompt": "Users report: KeyError: 'name' raised from greet() when the profile has no name. Greet them as 'friend' in that case instead of crashing.",
+      "fixture_repo": "benchmarks/fixtures/key_error",
+      "artifact_path": "greet.py",
+      "allowed_tools": ["list_files", "read_file", "search", "run_shell", "write_file", "patch_file"],
+      "step_budget": 8,
+      "expected_artifact": "greet tolerates a missing name",
+      "verifier": "python3 -c \"from greet import greet; assert greet({}) == 'Hi, friend!'; assert greet({'name': 'Ada'}) == 'Hi, Ada!'\"",
+      "category": "bugfix"
+    },
+    {
+      "id": "readme_install_section",
+      "prompt": "Add an '## Install' section to README.md, placed before '## Usage', that tells users to run: pip install tinycalc",
+      "fixture_repo": "benchmarks/fixtures/readme_section",
+      "artifact_path": "README.md",
+      "allowed_tools": ["list_files", "read_file", "search", "run_shell", "write_file", "patch_file"],
+      "step_budget": 6,
+      "expected_artifact": "Install section before Usage",
+      "verifier": "python3 -c \"text = open('README.md').read(); assert '## Install' in text and 'pip install tinycalc' in text; assert text.index('## Install') < text.index('## Usage'); assert 'add(1, 2)' in text\"",
+      "category": "documentation"
+    },
+    {
+      "id": "write_unit_tests",
+      "prompt": "Write test_stack.py with unittest tests for Stack in stack.py, covering push/pop order, len, and popping an empty stack. The tests must pass.",
+      "fixture_repo": "benchmarks/fixtures/write_test",
+      "artifact_path": "test_stack.py",
+      "allowed_tools": ["list_files", "read_file", "search", "run_shell", "write_file", "patch_file"],
+      "step_budget": 8,
+      "expected_artifact": "passing tests for Stack",
+      "verifier": "python3 -c \"text = open('test_stack.py').read(); assert text.count('def test') >= 3 and 'IndexError' in text\" && python3 -m unittest -q test_stack",
+      "category": "tests"
+    },
+    {
+      "id": "resolve_todo",
+      "prompt": "There is a TODO somewhere in app/. Find it, implement what it asks, and remove the TODO comment.",
+      "fixture_repo": "benchmarks/fixtures/find_todo",
+      "artifact_path": "app/billing.py",
+      "allowed_tools": ["list_files", "read_file", "search", "run_shell", "write_file", "patch_file"],
+      "step_budget": 10,
+      "expected_artifact": "discount percent clamped, TODO removed",
+      "verifier": "python3 -m unittest -q test_billing && python3 -c \"assert 'TODO' not in open('app/billing.py').read()\"",
+      "category": "navigation"
+    }
+  ]
+}
