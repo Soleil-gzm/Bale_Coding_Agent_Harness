@@ -1,0 +1,24 @@
+======================================================================
+FAIL: test_plan (test_build.BuildTest)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/ci/work/test_build.py", line 8, in test_plan
+    self.assertEqual(
+AssertionError: {'app[57 chars] 'LICENSE': 'LICENSE-min.', '.env.example': '-min.env.example'} != {'app[57 chars] 'LICENSE': 'LICENSE-min', '.env.example': '.env-min.example'}
+- {'.env.example': '-min.env.example',
+?                       ----
+
++ {'.env.example': '.env-min.example',
+?                   ++++
+
+-  'LICENSE': 'LICENSE-min.',
+?                         -
+
++  'LICENSE': 'LICENSE-min',
+   'app.js': 'app-min.js',
+   'bundle.tar.gz': 'bundle-min.tar.gz'}
+
+----------------------------------------------------------------------
+Ran 1 test in 0.001s
+
+FAILED (failures=1)

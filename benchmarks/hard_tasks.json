@@ -1,0 +1,150 @@
+{
+  "schema_version": 1,
+  "description": "Harder real-model tasks: several files or rules per task, so the easy set's ceiling does not hide differences. Self-made fixtures, stdlib-only verifiers; each verifier first checks that the test files are unchanged.",
+  "tasks": [
+    {
+      "id": "cache_invalidation",
+      "prompt": "test_store.py fails. Fix the code so the tests pass. Do not change the tests.",
+      "fixture_repo": "benchmarks/fixtures/hard_cache_invalidation",
+      "artifact_path": "store.py",
+      "allowed_tools": [
+        "list_files",
+        "read_file",
+        "search",
+        "run_shell",
+        "write_file",
+        "patch_file"
+      ],
+      "step_budget": 14,
+      "expected_artifact": "cache is invalidated on update/remove and values are copied",
+      "verifier": "python3 -c \"import hashlib,sys; h=lambda p: hashlib.sha256(open(p,'rb').read()).hexdigest(); sys.exit(0 if h('test_store.py')=='85dbec34e1c37b56beb29dc2269a425e0d13a78fa340097ad45b9064b0ca5534' else 'tests were modified')\" && python3 -m unittest discover -q",
+      "category": "bugfix-multi-file"
+    },
+    {
+      "id": "invoice_rounding",
+      "prompt": "test_invoice.py fails. Fix the money handling so the tests pass. Do not change the tests.",
+      "fixture_repo": "benchmarks/fixtures/hard_invoice_rounding",
+      "artifact_path": "invoice.py",
+      "allowed_tools": [
+        "list_files",
+        "read_file",
+        "search",
+        "run_shell",
+        "write_file",
+        "patch_file"
+      ],
+      "step_budget": 14,
+      "expected_artifact": "decimal half-up rounding per line",
+      "verifier": "python3 -c \"import hashlib,sys; h=lambda p: hashlib.sha256(open(p,'rb').read()).hexdigest(); sys.exit(0 if h('test_invoice.py')=='c1d888507948413fa6b8a3c9cea45a2a4370d631bb77487df5adeb14e17230cd' else 'tests were modified')\" && python3 -m unittest discover -q",
+      "category": "bugfix-multi-file"
+    },
+    {
+      "id": "cli_verbose_flag",
+      "prompt": "The --verbose flag of the linecount CLI does nothing. Make it work as test_cli.py describes. Do not change the tests.",
+      "fixture_repo": "benchmarks/fixtures/hard_cli_flag",
+      "artifact_path": "runner.py",
+      "allowed_tools": [
+        "list_files",
+        "read_file",
+        "search",
+        "run_shell",
+        "write_file",
+        "patch_file"
+      ],
+      "step_budget": 14,
+      "expected_artifact": "verbose flag reaches runner and prints per-file counts",
+      "verifier": "python3 -c \"import hashlib,sys; h=lambda p: hashlib.sha256(open(p,'rb').read()).hexdigest(); sys.exit(0 if h('test_cli.py')=='a8710d150ea5d51690ccf9347dda0f62293521d17b8cac0e0f2e36c3a9275c11' else 'tests were modified')\" && python3 -m unittest discover -q",
+      "category": "feature-multi-file"
+    },
+    {
+      "id": "rename_across_package",
+      "prompt": "Rename calc_total to calculate_total everywhere in the shop package. No alias for the old name. Do not change the tests.",
+      "fixture_repo": "benchmarks/fixtures/hard_rename_package",
+      "artifact_path": "shop/pricing.py",
+      "allowed_tools": [
+        "list_files",
+        "read_file",
+        "search",
+        "run_shell",
+        "write_file",
+        "patch_file"
+      ],
+      "step_budget": 14,
+      "expected_artifact": "calculate_total everywhere, calc_total gone",
+      "verifier": "python3 -c \"import hashlib,sys; h=lambda p: hashlib.sha256(open(p,'rb').read()).hexdigest(); sys.exit(0 if h('test_shop.py')=='b3e9fdc165c83a153b054013144f726e6f20d781741b143b7e6507e53edcdaf6' else 'tests were modified')\" && python3 -m unittest discover -q",
+      "category": "refactor"
+    },
+    {
+      "id": "mixed_timezones",
+      "prompt": "Sorting events breaks on timestamps from different sources. Fix events.py so test_events.py passes. Do not change the tests.",
+      "fixture_repo": "benchmarks/fixtures/hard_event_times",
+      "artifact_path": "events.py",
+      "allowed_tools": [
+        "list_files",
+        "read_file",
+        "search",
+        "run_shell",
+        "write_file",
+        "patch_file"
+      ],
+      "step_budget": 14,
+      "expected_artifact": "all timestamps parsed to aware UTC",
+      "verifier": "python3 -c \"import hashlib,sys; h=lambda p: hashlib.sha256(open(p,'rb').read()).hexdigest(); sys.exit(0 if h('test_events.py')=='b83298258453fb56392f2a396c4cdacf744abbf4077338ed6ebc736d70a23b89' else 'tests were modified')\" && python3 -m unittest discover -q",
+      "category": "bugfix"
+    },
+    {
+      "id": "implement_retry",
+      "prompt": "Implement retry() in retry.py according to its docstring and test_retry.py. Do not change the tests.",
+      "fixture_repo": "benchmarks/fixtures/hard_retry",
+      "artifact_path": "retry.py",
+      "allowed_tools": [
+        "list_files",
+        "read_file",
+        "search",
+        "run_shell",
+        "write_file",
+        "patch_file"
+      ],
+      "step_budget": 14,
+      "expected_artifact": "exponential backoff with retry_on filter",
+      "verifier": "python3 -c \"import hashlib,sys; h=lambda p: hashlib.sha256(open(p,'rb').read()).hexdigest(); sys.exit(0 if h('test_retry.py')=='4664e1076fbdb49be3695ab0095be9cb92425aabb5b313a2cf633a8065d85914' else 'tests were modified')\" && python3 -m unittest discover -q",
+      "category": "feature"
+    },
+    {
+      "id": "deep_config_merge",
+      "prompt": "test_config.py fails. Fix config.py so the tests pass. Do not change the tests.",
+      "fixture_repo": "benchmarks/fixtures/hard_config_merge",
+      "artifact_path": "config.py",
+      "allowed_tools": [
+        "list_files",
+        "read_file",
+        "search",
+        "run_shell",
+        "write_file",
+        "patch_file"
+      ],
+      "step_budget": 14,
+      "expected_artifact": "deep merge, int port, defaults untouched",
+      "verifier": "python3 -c \"import hashlib,sys; h=lambda p: hashlib.sha256(open(p,'rb').read()).hexdigest(); sys.exit(0 if h('test_config.py')=='eae82307cc7e8f2a7b528447c693d5d295e79f4254907ec501868adb1c6cbcfe' else 'tests were modified')\" && python3 -m unittest discover -q",
+      "category": "bugfix"
+    },
+    {
+      "id": "fix_from_ci_log",
+      "prompt": "CI is red; the log is in ci.log. Find the cause and fix the code. Do not change the tests.",
+      "fixture_repo": "benchmarks/fixtures/hard_ci_log",
+      "artifact_path": "utils/paths.py",
+      "allowed_tools": [
+        "list_files",
+        "read_file",
+        "search",
+        "run_shell",
+        "write_file",
+        "patch_file"
+      ],
+      "step_budget": 14,
+      "expected_artifact": "split_ext handles no extension and dotfiles",
+      "verifier": "python3 -c \"import hashlib,sys; h=lambda p: hashlib.sha256(open(p,'rb').read()).hexdigest(); sys.exit(0 if h('test_build.py')=='bb6b90d5d434d6a88fe031c7d978c0103676180df583a100bd199eeb908564ed' else 'tests were modified')\" && python3 -m unittest discover -q",
+      "category": "debug-from-log"
+    }
+  ]
+}
