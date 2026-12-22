@@ -1,0 +1,6 @@
+DEFAULT_TIMEOUT_SECONDS = 10
+DEFAULT_RETRIES = 2
+
+
+def describe():
+    return f"timeout={DEFAULT_TIMEOUT_SECONDS}s retries={DEFAULT_RETRIES}"
